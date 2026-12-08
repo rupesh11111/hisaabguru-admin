@@ -31,7 +31,8 @@ context every session, so each line has to earn its place. Full policy:
   at the `http://localhost:8000/api/v1` fallback in `lib/api.ts` — the container starts
   fine and every call fails in the browser.
 - The API's `CORS_ORIGINS` must list this app's origin. Missing it surfaces here as
-  `Network error: Failed to fetch`, which looks like the API is down.
+  "Can't reach the API server", exactly as if the API were down: the browser hides
+  which one it was, so check both. The same appears while `start:dev` restarts the API.
 - The route guard in `src/app/(admin)/layout.tsx` is a convenience redirect only. Every
   request is authorized server-side on the `admin:access` permission; forcing a URL just
   yields 403s.
