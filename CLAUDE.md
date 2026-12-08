@@ -52,6 +52,11 @@ List pages use `DataTable` and keep tab/search/filters/sort/page in the URL thro
 `lib/use-fetch.ts` (load + reload, old data kept while refreshing) and
 `lib/use-url-search.ts` (debounced search box bound to a URL value) already do this.
 
+Error wording lives in `lib/api-errors.ts` alone: `request()` builds every `ApiError`
+message there as lines (headline, server's words, what to check, `Request: METHOD path ·
+HTTP n`), and `ErrorNote`/toasts render line 1 bold and the rest as detail. Pages just
+show `err.message`; do not prefix or reword it per page.
+
 ## Catalog work
 
 There is no camera scanner: a desk admin uses a USB scanner in keyboard-wedge mode, so

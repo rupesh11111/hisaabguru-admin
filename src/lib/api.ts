@@ -45,6 +45,7 @@ import type {
   UserListItem,
   UserSubscription,
 } from './types';
+import { describeFailure } from './api-errors';
 
 const BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1';
@@ -130,8 +131,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       signal,
     });
   } catch (err) {
+    // Callers that cancel tell by their own signal; this message is never shown.
+    if (signal?.aborted) throw new ApiError('Request cancelled', 0);
     throw new ApiError(
-      err instanceof Error ? `Network error: ${err.message}` : 'Network error',
+      describeFailure({ method, path, url: url.toString(), status: 0, cause: err }),
       0,
     );
   }
@@ -154,11 +157,18 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   if (!res.ok) {
-    const err = payload as { message?: string | string[]; error?: string } | null;
-    const message = Array.isArray(err?.message)
-      ? err.message.join(', ')
-      : (err?.message ?? err?.error ?? `Request failed (${res.status})`);
-    throw new ApiError(message, res.status, payload);
+    throw new ApiError(
+      describeFailure({
+        method,
+        path,
+        url: url.toString(),
+        status: res.status,
+        payload,
+        skipAuth,
+      }),
+      res.status,
+      payload,
+    );
   }
 
   // The backend wraps every success response as { data: ... }.

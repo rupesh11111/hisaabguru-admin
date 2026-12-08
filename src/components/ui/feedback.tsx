@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Copy, X } from 'lucide-react';
 import {
   createContext,
   useCallback,
@@ -15,12 +15,55 @@ import type { ReactNode } from 'react';
 import { Button } from './button';
 import { cn } from './cn';
 
-export function ErrorNote({ message }: { message: string }) {
+/**
+ * An error message is lines (see `lib/api-errors.ts`): the first is the headline, the
+ * rest explain what happened, what to check and which request failed.
+ */
+function MessageLines({ message, detailClass }: { message: string; detailClass: string }) {
+  const [headline, ...details] = message.split('\n');
   return (
-    <p className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-tint px-3 py-2 text-sm font-medium text-danger">
+    <span className="min-w-0 flex-1">
+      <span className="block font-semibold">{headline}</span>
+      {details.length ? (
+        <span className={cn('mt-1 flex flex-col gap-0.5 text-xs font-normal', detailClass)}>
+          {details.map((line, i) => (
+            <span
+              key={i}
+              className={cn(
+                'break-words',
+                line.startsWith('Request: ') && 'font-mono text-[11px] opacity-80',
+              )}>
+              {line}
+            </span>
+          ))}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+export function ErrorNote({ message }: { message: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-tint px-3 py-2 text-sm text-danger">
       <AlertCircle className="mt-0.5 size-4 shrink-0" />
-      {message}
-    </p>
+      <MessageLines message={message} detailClass="text-ink/80" />
+      {message.includes('\n') ? (
+        // So the whole explanation can be pasted to whoever fixes the API.
+        <button
+          type="button"
+          aria-label="Copy error details"
+          title="Copy error details"
+          onClick={() => {
+            void navigator.clipboard?.writeText(message).then(() => setCopied(true));
+          }}
+          className="shrink-0 rounded p-1 text-danger/70 transition hover:bg-danger/10 hover:text-danger">
+          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -95,6 +138,8 @@ type ToastApi = { success: (message: string) => void; error: (message: string) =
 
 const ToastContext = createContext<ToastApi | null>(null);
 const TOAST_MS = 4500;
+/** An explained error takes longer to read than "Saved". */
+const ERROR_TOAST_MS = 12000;
 
 /** Mount once around the app; pages call `useToast()`. */
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -109,7 +154,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (tone: Toast['tone'], message: string) => {
       const id = ++next.current;
       setToasts((all) => [...all.slice(-3), { id, tone, message }]);
-      setTimeout(() => dismiss(id), TOAST_MS);
+      setTimeout(() => dismiss(id), tone === 'error' ? ERROR_TOAST_MS : TOAST_MS);
     },
     [dismiss],
   );
@@ -141,7 +186,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             ) : (
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-danger" />
             )}
-            <span className="flex-1">{t.message}</span>
+            <MessageLines message={t.message} detailClass="text-muted" />
             <button
               type="button"
               aria-label="Dismiss"
