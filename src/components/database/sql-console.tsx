@@ -1,9 +1,10 @@
 'use client';
 
+import { Clock, Download, Eraser, Play, Rows3, SquareTerminal, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { Cell, RowPanel, downloadCsv } from '@/components/database/cell';
-import { Button, ErrorNote, Spinner } from '@/components/ui';
+import { Badge, Button, EmptyState, ErrorNote, Skeleton, useToast } from '@/components/ui';
 import { adminApi } from '@/lib/api';
 import type { SqlResult, SqlStatus } from '@/lib/types';
 
@@ -45,6 +46,8 @@ LIMIT 30`,
   },
 ];
 
+const HEAD = 'sticky top-0 z-10 border-b border-line bg-ground/90 px-3 py-2 backdrop-blur';
+
 function readHistory(): string[] {
   try {
     const raw = window.localStorage.getItem(HISTORY_KEY);
@@ -68,6 +71,7 @@ function writeHistory(items: string[]) {
  * cannot do is decided by Postgres, not by this UI.
  */
 export function SqlConsole() {
+  const toast = useToast();
   const [status, setStatus] = useState<SqlStatus | null>(null);
   const [sql, setSql] = useState(SAMPLES[0]?.sql ?? '');
   const [running, setRunning] = useState(false);
@@ -133,10 +137,22 @@ export function SqlConsole() {
     }
   };
 
+  const exportCsv = () => {
+    if (!result) return;
+    downloadCsv(
+      'query.csv',
+      result.columns.map((c) => c.name),
+      result.rows,
+    );
+    toast.success(`Exported ${result.rows.length.toLocaleString('en-IN')} rows.`);
+  };
+
   if (!status) {
     return (
-      <div className="flex justify-center py-16">
-        <Spinner />
+      <div className="flex flex-col gap-3 p-5" aria-label="Loading SQL console">
+        <Skeleton className="h-6 w-2/3" />
+        <Skeleton className="h-44 w-full rounded-lg" />
+        <Skeleton className="h-8 w-40" />
       </div>
     );
   }
@@ -144,15 +160,20 @@ export function SqlConsole() {
   if (!status.enabled) {
     return (
       <div className="flex flex-col gap-4 p-5">
-        <h2 className="text-lg font-bold text-ink">SQL console is off</h2>
+        <div className="flex items-center gap-2">
+          <span className="rounded-lg bg-ground p-1.5 text-muted">
+            <SquareTerminal className="size-4" />
+          </span>
+          <h2 className="text-lg font-bold text-ink">SQL console is off</h2>
+        </div>
         <ErrorNote message={status.reason} />
         <div className="rounded-lg border border-line bg-ground p-4 text-sm text-ink">
           <p className="font-semibold">To turn it on, on the database:</p>
-          <pre className="mt-2 overflow-x-auto rounded bg-surface p-3 font-mono text-xs">
+          <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-surface p-3 font-mono text-xs">
             {`ALTER ROLE hg_sql_readonly LOGIN PASSWORD '<a long random password>';`}
           </pre>
           <p className="mt-3 font-semibold">and on the API, then restart it:</p>
-          <pre className="mt-2 overflow-x-auto rounded bg-surface p-3 font-mono text-xs">
+          <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-surface p-3 font-mono text-xs">
             {`ADMIN_READONLY_DATABASE_URL=postgresql://hg_sql_readonly:<password>@<host>:5432/<db>?schema=public`}
           </pre>
           <p className="mt-3 text-muted">
@@ -166,9 +187,10 @@ export function SqlConsole() {
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-col gap-3 border-b border-line p-4">
+      {/* Editor */}
+      <div className="flex flex-col gap-3 border-b border-line p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold uppercase tracking-wide text-muted">Samples</span>
+          <span className="text-xs font-bold tracking-wide text-muted uppercase">Samples</span>
           {SAMPLES.map((s) => (
             <button
               key={s.label}
@@ -177,7 +199,7 @@ export function SqlConsole() {
                 setSql(s.sql);
                 editor.current?.focus();
               }}
-              className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:border-brand">
+              className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink transition hover:border-brand hover:text-brand-deep">
               {s.label}
             </button>
           ))}
@@ -187,7 +209,7 @@ export function SqlConsole() {
               onChange={(e) => {
                 if (e.target.value) setSql(e.target.value);
               }}
-              className="ml-auto max-w-[16rem] rounded-lg border border-line bg-surface px-2 py-1 text-xs outline-none focus:border-brand"
+              className="ml-auto h-8 max-w-[16rem] rounded-lg border border-line bg-surface px-2 text-xs font-semibold text-ink outline-none focus:border-brand"
               aria-label="Recent queries">
               <option value="">Recent queries…</option>
               {history.map((h, i) => (
@@ -205,30 +227,41 @@ export function SqlConsole() {
           onChange={(e) => setSql(e.target.value)}
           onKeyDown={onKeyDown}
           spellCheck={false}
-          rows={8}
-          className="w-full resize-y rounded-lg border border-line bg-[#11140f] p-3 font-mono text-[13px] leading-relaxed text-[#e8f3ec] caret-[#c8a64b] outline-none focus:border-brand"
+          rows={9}
+          className="w-full resize-y rounded-lg border border-ink bg-ink p-4 font-mono text-[13px] leading-relaxed text-brand-tint caret-accent outline-none selection:bg-brand/60 focus:ring-2 focus:ring-brand/40"
           aria-label="SQL"
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-muted">
-            Read-only, one statement, 5 s limit, first 500 rows. Ctrl + Enter runs it.
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+            <Badge label="Read-only" tone="ok" dot />
+            One statement · 5 s limit · first 500 rows ·
+            <span className="inline-flex items-center gap-1">
+              <Kbd>Ctrl</Kbd>/<Kbd>⌘</Kbd>+<Kbd>Enter</Kbd> runs it
+            </span>
           </p>
           <div className="flex gap-2">
             <Button
+              variant="ghost"
+              size="sm"
+              disabled={!sql}
+              onClick={() => {
+                setSql('');
+                editor.current?.focus();
+              }}>
+              <Eraser />
+              Clear
+            </Button>
+            <Button
               variant="secondary"
+              size="sm"
               disabled={!result || result.rows.length === 0}
-              onClick={() =>
-                result &&
-                downloadCsv(
-                  'query.csv',
-                  result.columns.map((c) => c.name),
-                  result.rows,
-                )
-              }>
+              onClick={exportCsv}>
+              <Download />
               CSV
             </Button>
-            <Button onClick={() => void run()} loading={running} disabled={!sql.trim()}>
+            <Button size="sm" onClick={() => void run()} loading={running} disabled={!sql.trim()}>
+              {running ? null : <Play />}
               Run
             </Button>
           </div>
@@ -236,38 +269,45 @@ export function SqlConsole() {
       </div>
 
       {error ? (
-        <div className="p-4">
+        <div className="flex flex-col gap-1 px-5 pt-4">
+          <p className="text-xs font-bold tracking-wide text-danger uppercase">Query failed</p>
           <ErrorNote message={error} />
         </div>
       ) : null}
 
       {result ? (
         <>
-          <div className="flex flex-wrap items-center gap-3 border-b border-line bg-ground/40 px-4 py-2 text-xs text-muted">
-            <span className="tnum font-semibold text-ink">
+          <div className="flex flex-wrap items-center gap-4 border-b border-line bg-ground/40 px-5 py-2.5 text-xs text-muted">
+            <span className="tnum inline-flex items-center gap-1.5 font-semibold text-ink">
+              <Rows3 className="size-3.5 text-muted" />
               {result.rowCount.toLocaleString('en-IN')} row{result.rowCount === 1 ? '' : 's'}
             </span>
-            <span className="tnum">{result.durationMs} ms</span>
+            <span className="tnum inline-flex items-center gap-1.5">
+              <Clock className="size-3.5" />
+              {result.durationMs} ms
+            </span>
             {result.truncated ? (
-              <span className="rounded-full bg-accent-tint px-2 py-0.5 font-semibold text-accent-deep">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-accent/40 bg-accent-tint px-2 py-0.5 font-semibold text-accent-deep">
+                <TriangleAlert className="size-3.5" />
                 Showing the first {result.maxRows} — add a LIMIT or narrow the query
               </span>
             ) : null}
           </div>
-          <div className="overflow-x-auto">
-            {result.columns.length === 0 ? (
-              <p className="p-5 text-sm text-muted">The query returned no rows.</p>
+          <div className="max-h-[60vh] overflow-auto">
+            {result.columns.length === 0 || result.rows.length === 0 ? (
+              <EmptyState icon={<Rows3 />} title="The query returned no rows" />
             ) : (
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr>
-                    <th className="sticky top-0 border-b border-r border-line bg-ground px-3 py-2 text-right text-[11px] font-bold text-muted">
+                    <th className={`${HEAD} border-r text-right text-[11px] font-bold text-muted`}>
                       #
                     </th>
                     {result.columns.map((c, j) => (
                       <th
                         key={j}
-                        className="sticky top-0 whitespace-nowrap border-b border-line bg-ground px-3 py-2 text-left font-mono text-xs font-bold text-ink">
+                        scope="col"
+                        className={`${HEAD} text-left font-mono text-xs font-bold whitespace-nowrap text-ink`}>
                         {c.name}
                         <span className="block font-sans text-[10px] font-normal text-muted">
                           {c.type}
@@ -281,14 +321,14 @@ export function SqlConsole() {
                     <tr
                       key={i}
                       onClick={() => setOpenRow(i)}
-                      className="cursor-pointer border-b border-line transition hover:bg-brand-tint/40">
-                      <td className="tnum border-r border-line bg-ground/40 px-3 py-1.5 text-right text-[11px] text-muted">
+                      className="cursor-pointer transition-colors hover:bg-brand-tint/40">
+                      <td className="tnum border-r border-b border-line bg-ground/40 px-3 py-1.5 text-right text-[11px] text-muted">
                         {i + 1}
                       </td>
                       {result.columns.map((c, j) => (
-                        <td key={j} className="max-w-[24rem] px-3 py-1.5">
+                        <td key={j} className="max-w-[24rem] border-b border-line px-3 py-1.5">
                           {c.name === 'QUERY PLAN' ? (
-                            <span className="whitespace-pre font-mono text-xs text-ink">
+                            <span className="font-mono text-xs whitespace-pre text-ink">
                               {String(row[j])}
                             </span>
                           ) : (
@@ -303,6 +343,12 @@ export function SqlConsole() {
             )}
           </div>
         </>
+      ) : !error ? (
+        <EmptyState
+          icon={<SquareTerminal />}
+          title="Run a query to see results"
+          description="Pick a sample above or write your own SELECT. Secret columns cannot be read from here either."
+        />
       ) : null}
 
       {openRow !== null && result?.rows[openRow] ? (
@@ -312,5 +358,13 @@ export function SqlConsole() {
         />
       ) : null}
     </div>
+  );
+}
+
+function Kbd({ children }: { children: string }) {
+  return (
+    <kbd className="rounded border border-line bg-surface px-1.5 font-sans text-[11px] font-semibold text-ink">
+      {children}
+    </kbd>
   );
 }

@@ -1,156 +1,42 @@
 'use client';
 
+import { ArrowLeft, ClipboardPaste, FileText, RotateCcw, ScanBarcode, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import {
-  Badge,
   Button,
   Card,
+  EmptyState,
   ErrorNote,
   Input,
-  StatTile,
-  Table,
-  Td,
+  PageHeader,
+  Tabs,
   Textarea,
-  Th,
+  useToast,
 } from '@/components/ui';
 import { adminApi } from '@/lib/api';
+import { notifyCatalogChanged } from '@/lib/catalog-events';
 import { BarcodeLookupError, assertScannableBarcode, lookupBarcode } from '@/lib/openfoodfacts';
-import type {
-  BulkImportResult,
-  BulkImportRowResult,
-  UpsertProductInput,
-} from '@/lib/types';
+import type { BulkImportResult, UpsertProductInput } from '@/lib/types';
 
-const SAMPLE = `name,category,unit,barcodes,pack size
-Parle-G Biscuit 100g,Biscuits,packet,8901719101083,100 g
-Coca Cola Can 330ml,Beverages,can,049000006346|8901234567894,330 ml`;
+import { SAMPLE, parseCsv, rowProblem, type ParsedRow } from './_components/csv';
+import { ImportSteps } from './_components/import-steps';
+import { PreviewTable } from './_components/preview-table';
+import { ImportResults } from './_components/results-card';
 
-type ParsedRow = UpsertProductInput & { line: number; error?: string };
-
-/**
- * Why this row must not be sent. A blank name fails DTO validation, which rejects the
- * whole batch. A blank category or unit would pass and quietly become the server's
- * fallback, so the admin gets to fill it in first.
- */
-function rowProblem(r: ParsedRow): string | undefined {
-  if (r.error) return r.error;
-  const missing = [
-    !r.name.trim() && 'name',
-    !r.category.trim() && 'category',
-    !r.unit.trim() && 'unit',
-  ].filter(Boolean);
-  return missing.length > 0 ? `${missing.join(', ')} empty` : undefined;
-}
-
-/** What the server turned a row's text into, so a mapped row isn't mistaken for as-typed. */
-function describeMapped(mapped: BulkImportRowResult['mapped']): string | undefined {
-  if (!mapped) return undefined;
-  const parts = [
-    mapped.category && `Category: "${mapped.category.from}" → "${mapped.category.to}"`,
-    mapped.unit && `Unit: "${mapped.unit.from}" → "${mapped.unit.to}"`,
-    mapped.packSize && `Pack size: "${mapped.packSize}"`,
-  ].filter(Boolean);
-  return parts.length > 0 ? parts.join(' · ') : undefined;
-}
-
-/**
- * CSV parser for the paste box.
- *
- * Deliberately small: this consumes a sheet an admin exported, not arbitrary CSV.
- * It handles quoted fields (so "Biscuit, 100g" survives) but not embedded newlines —
- * a row is always one line, which keeps error messages pointing at real line numbers.
- */
-function parseCsv(text: string): ParsedRow[] {
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length === 0) return [];
-
-  const splitLine = (line: string): string[] => {
-    const out: string[] = [];
-    let current = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') {
-        // A doubled quote inside a quoted field is a literal quote.
-        if (inQuotes && line[i + 1] === '"') {
-          current += '"';
-          i++;
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (ch === ',' && !inQuotes) {
-        out.push(current);
-        current = '';
-      } else {
-        current += ch;
-      }
-    }
-    out.push(current);
-    return out.map((c) => c.trim());
-  };
-
-  const header = splitLine(lines[0] ?? '').map((h) => h.toLowerCase());
-  const hasHeader = header.includes('name');
-  const cols = hasHeader
-    ? {
-        name: header.indexOf('name'),
-        category: header.indexOf('category'),
-        unit: header.indexOf('unit'),
-        barcodes: header.indexOf('barcodes'),
-        packSize: header.findIndex((h) => /^pack[ _]?size$/.test(h)),
-      }
-    : // Last, not beside unit: a headerless sheet from before this column stays valid.
-      { name: 0, category: 1, unit: 2, barcodes: 3, packSize: 4 };
-
-  const body = hasHeader ? lines.slice(1) : lines;
-
-  return body.map((line, i) => {
-    const cells = splitLine(line);
-    const at = (idx: number) => (idx >= 0 ? (cells[idx] ?? '') : '');
-    const lineNo = i + (hasHeader ? 2 : 1);
-
-    const rawBarcodes = at(cols.barcodes)
-      .split(/[|;\s]+/)
-      .map((b) => b.trim())
-      .filter(Boolean);
-
-    let error: string | undefined;
-    const barcodes: string[] = [];
-    for (const raw of rawBarcodes) {
-      try {
-        barcodes.push(assertScannableBarcode(raw));
-      } catch (err) {
-        // Flagged locally so the admin can fix it before spending an API call.
-        error = err instanceof BarcodeLookupError ? err.message : `Invalid barcode ${raw}`;
-      }
-    }
-    if (!error && !at(cols.name)) error = 'name column is empty';
-
-    return {
-      line: lineNo,
-      name: at(cols.name),
-      category: at(cols.category),
-      unit: at(cols.unit),
-      packSize: at(cols.packSize),
-      barcodes,
-      error,
-    };
-  });
-}
+type Mode = 'csv' | 'scan';
 
 export default function ProductImportPage() {
-  const [mode, setMode] = useState<'csv' | 'scan'>('csv');
+  const toast = useToast();
+  const [mode, setMode] = useState<Mode>('csv');
   const [csv, setCsv] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<BulkImportResult | null>(null);
+  /** The last run, with the source line of each row it sent. */
+  const [run, setRun] = useState<{ result: BulkImportResult; lines: number[] } | null>(null);
 
-  const parsed = useMemo(() => (mode === 'csv' ? parseCsv(csv) : []), [csv, mode]);
+  const parsed = useMemo(() => parseCsv(csv), [csv]);
 
   // Scan queue state
   const [scanDraft, setScanDraft] = useState('');
@@ -162,6 +48,9 @@ export default function ProductImportPage() {
   const validRows = rows.filter((r) => !rowProblem(r));
   // Rows with `error` already explain themselves; these are the ones only this check stops.
   const blankRows = rows.filter((r) => !r.error && rowProblem(r)).length;
+  const skipped = rows.length - validRows.length;
+
+  const step: 1 | 2 | 3 = run ? 3 : rows.length > 0 ? 2 : 1;
 
   const addScan = async () => {
     const raw = scanDraft.trim();
@@ -220,19 +109,19 @@ export default function ProductImportPage() {
         if (i !== index) return r;
         const next = { ...r, ...patch };
         // Once every required field is filled the row is importable again.
-        next.error = next.name.trim() && next.category.trim() && next.unit.trim()
-          ? undefined
-          : r.error;
+        next.error =
+          next.name.trim() && next.category.trim() && next.unit.trim() ? undefined : r.error;
         return next;
       }),
     );
   };
 
   const runImport = async () => {
+    // Blank-name rows never get here: one would be a 400 for the whole batch.
     if (validRows.length === 0) return;
     setBusy(true);
     setError(null);
-    setResult(null);
+    setRun(null);
     try {
       const payload: UpsertProductInput[] = validRows.map((r) => ({
         name: r.name.trim(),
@@ -242,243 +131,183 @@ export default function ProductImportPage() {
         packSize: r.packSize?.trim() || undefined,
         barcodes: r.barcodes,
       }));
-      setResult(await adminApi.bulkImportProducts(payload));
+      const result = await adminApi.bulkImportProducts(payload);
+      setRun({ result, lines: validRows.map((r) => r.line) });
+      notifyCatalogChanged();
+      const { created, updated, failed } = result.summary;
+      const summary = `Import finished: ${created} created, ${updated} updated, ${failed} failed.`;
+      if (failed > 0) toast.error(summary);
+      else toast.success(summary);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Import failed');
+      const message = err instanceof Error ? err.message : 'Import failed';
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
   };
 
+  const startOver = () => {
+    setRun(null);
+    setError(null);
+    setCsv('');
+    setScanRows([]);
+    setScanDraft('');
+    setScanError(null);
+  };
+
   return (
     <div className="flex flex-col gap-6">
-      <header>
-        <Link href="/products" className="text-sm text-muted hover:text-ink">
-          ← Products
+      <div className="flex flex-col gap-2">
+        <Link
+          href="/products"
+          className="inline-flex w-fit items-center gap-1 text-sm font-medium text-muted hover:text-ink">
+          <ArrowLeft className="size-4" />
+          Products
         </Link>
-        <h1 className="mt-1 text-2xl font-black text-ink">Bulk import</h1>
-        <p className="text-sm text-muted">
-          Add many products to the catalog at once. A product whose barcode already
-          exists is updated, so re-importing is safe.
-        </p>
-      </header>
-
-      <div className="flex gap-2">
-        <Button
-          variant={mode === 'csv' ? 'primary' : 'secondary'}
-          onClick={() => setMode('csv')}>
-          CSV paste
-        </Button>
-        <Button
-          variant={mode === 'scan' ? 'primary' : 'secondary'}
-          onClick={() => setMode('scan')}>
-          Scan queue
-        </Button>
+        <PageHeader
+          title="Bulk import"
+          description="Add many products to the catalog at once. A product whose barcode already exists is updated, so re-importing is safe."
+          actions={
+            step > 1 ? (
+              <Button variant="secondary" onClick={startOver} disabled={busy}>
+                <RotateCcw />
+                Start over
+              </Button>
+            ) : null
+          }
+        />
       </div>
+
+      <ImportSteps current={step} />
 
       {error ? <ErrorNote message={error} /> : null}
 
-      {mode === 'csv' ? (
-        <Card
-          title="Paste CSV"
-          subtitle="Columns: name, category, unit, barcodes, pack size. Header optional. Separate multiple barcodes with | or a space. The server maps any category/unit not in the list, and the result below shows it."
-          actions={
-            <Button variant="secondary" onClick={() => setCsv(SAMPLE)}>
-              Fill sample
-            </Button>
-          }>
-          <Textarea
-            value={csv}
-            onChange={(e) => setCsv(e.target.value)}
-            placeholder={SAMPLE}
-            rows={10}
+      {run ? <ImportResults result={run.result} lines={run.lines} /> : null}
+
+      <Card flush className="overflow-hidden">
+        <div className="px-5 pt-3">
+          <Tabs<Mode>
+            value={mode}
+            onChange={setMode}
+            items={[
+              { value: 'csv', label: 'CSV paste', count: parsed.length || undefined },
+              { value: 'scan', label: 'Scan queue', count: scanRows.length || undefined },
+            ]}
           />
-        </Card>
-      ) : (
-        <Card
-          title="Scan queue"
-          subtitle="Scan items one after another with the USB scanner. Each code's name is filled in from OpenFoodFacts automatically.">
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
-              <Input
-                label="Scan or type a barcode"
-                value={scanDraft}
-                onChange={(e) => {
-                  setScanDraft(e.target.value);
-                  setScanError(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    void addScan();
-                  }
-                }}
-                placeholder="8901719101083"
-                inputMode="numeric"
-                autoComplete="off"
-                autoFocus
-                error={scanError ?? undefined}
-                hint="The scanner sends Enter, so each scan adds a row automatically."
+        </div>
+        <div className="p-5">
+          {mode === 'csv' ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <p className="max-w-2xl text-sm text-muted">
+                  Columns: <span className="font-mono text-xs text-ink">name, category, unit, barcodes, pack size</span>.
+                  Header optional. Separate multiple barcodes with | or a space. The server
+                  maps any category/unit not in the list, and the result shows it.
+                </p>
+                <Button variant="secondary" size="sm" onClick={() => setCsv(SAMPLE)}>
+                  <FileText />
+                  Fill sample
+                </Button>
+              </div>
+              <Textarea
+                aria-label="CSV rows"
+                value={csv}
+                onChange={(e) => setCsv(e.target.value)}
+                placeholder={SAMPLE}
+                rows={10}
               />
             </div>
-            <Button
-              variant="secondary"
-              className="mb-1"
-              onClick={() => void addScan()}
-              loading={scanBusy}>
-              Add
-            </Button>
-          </div>
-        </Card>
-      )}
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-muted">
+                Scan items one after another with the USB scanner. Each code&apos;s name is
+                filled in from OpenFoodFacts automatically.
+              </p>
+              <div className="flex items-start gap-2">
+                <div className="flex-1">
+                  <Input
+                    aria-label="Scan or type a barcode"
+                    value={scanDraft}
+                    onChange={(e) => {
+                      setScanDraft(e.target.value);
+                      setScanError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void addScan();
+                      }
+                    }}
+                    placeholder="Scan or type 8901719101083"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    autoFocus
+                    className="w-full font-mono"
+                    error={scanError ?? undefined}
+                    hint="The scanner sends Enter, so each scan adds a row automatically."
+                  />
+                </div>
+                <Button
+                  variant="secondary"
+                  className="h-[38px]"
+                  onClick={() => void addScan()}
+                  loading={scanBusy}>
+                  {scanBusy ? null : <ScanBarcode />}
+                  Add
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </Card>
 
-      {rows.length > 0 ? (
-        <Card
-          title={`${rows.length} rows, ${validRows.length} ready to import`}
-          subtitle={`${
-            blankRows > 0
-              ? `${blankRows} rows have an empty name, category or unit and will not be sent. `
-              : ''
-          }${
-            mode === 'scan'
-              ? 'Fill in the empty fields; incomplete rows will be skipped.'
-              : 'Red rows will be skipped. Fix the CSV and paste it again.'
-          }`}
-          actions={
-            <Button onClick={() => void runImport()} loading={busy} disabled={validRows.length === 0}>
-              Import {validRows.length} products
-            </Button>
-          }>
-          <Table>
-            <thead>
-              <tr>
-                <Th>#</Th>
-                <Th>Name</Th>
-                <Th>Category</Th>
-                <Th>Unit</Th>
-                <Th>Pack size</Th>
-                <Th>Barcodes</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={`${r.line}-${i}`} className={rowProblem(r) ? 'bg-danger-tint/40' : ''}>
-                  <Td className="tnum text-muted">{r.line}</Td>
-                  <Td>
-                    {mode === 'scan' ? (
-                      <input
-                        value={r.name}
-                        onChange={(e) => editScanRow(i, { name: e.target.value })}
-                        placeholder="Product name"
-                        className="w-44 rounded border border-line bg-surface px-2 py-1 text-sm"
-                      />
-                    ) : (
-                      <span className="font-semibold text-ink">{r.name || '—'}</span>
-                    )}
-                    {rowProblem(r) ? (
-                      <p className="mt-1 text-xs font-medium text-danger">{rowProblem(r)}</p>
-                    ) : null}
-                  </Td>
-                  <Td>
-                    {mode === 'scan' ? (
-                      <input
-                        value={r.category}
-                        onChange={(e) => editScanRow(i, { category: e.target.value })}
-                        placeholder="Category"
-                        className="w-32 rounded border border-line bg-surface px-2 py-1 text-sm"
-                      />
-                    ) : (
-                      <span className="text-muted">{r.category || '—'}</span>
-                    )}
-                  </Td>
-                  <Td>
-                    {mode === 'scan' ? (
-                      <input
-                        value={r.unit}
-                        onChange={(e) => editScanRow(i, { unit: e.target.value })}
-                        placeholder="Unit"
-                        className="w-24 rounded border border-line bg-surface px-2 py-1 text-sm"
-                      />
-                    ) : (
-                      <span className="text-muted">{r.unit || '—'}</span>
-                    )}
-                  </Td>
-                  <Td>
-                    {mode === 'scan' ? (
-                      <input
-                        value={r.packSize ?? ''}
-                        onChange={(e) => editScanRow(i, { packSize: e.target.value })}
-                        placeholder="100 g"
-                        className="w-24 rounded border border-line bg-surface px-2 py-1 text-sm"
-                      />
-                    ) : (
-                      <span className="text-muted">{r.packSize || '—'}</span>
-                    )}
-                  </Td>
-                  <Td className="tnum font-mono text-xs text-muted">
-                    {r.barcodes?.join(', ') || '—'}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        </Card>
-      ) : null}
-
-      {result ? (
-        <>
-          <div className="grid gap-4 sm:grid-cols-4">
-            <StatTile label="Total" value={result.summary.total} />
-            <StatTile label="Created" value={result.summary.created} />
-            <StatTile label="Updated" value={result.summary.updated} />
-            <StatTile label="Failed" value={result.summary.failed} />
-          </div>
-
-          <Card title="Import result" subtitle="The outcome of each row.">
-            <Table>
-              <thead>
-                <tr>
-                  <Th>Product</Th>
-                  <Th>Status</Th>
-                  <Th>Message</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.results.map((r) => (
-                  <tr key={r.index}>
-                    <Td>
-                      {r.productId ? (
-                        <Link
-                          href={`/products/${r.productId}`}
-                          className="font-semibold text-ink hover:text-brand-deep hover:underline">
-                          {r.name}
-                        </Link>
-                      ) : (
-                        <span className="font-semibold text-ink">{r.name}</span>
-                      )}
-                    </Td>
-                    <Td>
-                      <Badge
-                        label={r.status}
-                        tone={
-                          r.status === 'failed'
-                            ? 'danger'
-                            : r.status === 'created'
-                              ? 'ok'
-                              : 'accent'
-                        }
-                      />
-                    </Td>
-                    <Td className="text-muted">
-                      {r.message ?? describeMapped(r.mapped) ?? '—'}
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </Card>
-        </>
-      ) : null}
+      <Card
+        flush
+        className="overflow-hidden"
+        title={
+          rows.length > 0
+            ? `${rows.length} rows, ${validRows.length} ready to import`
+            : 'Preview'
+        }
+        subtitle={
+          rows.length === 0
+            ? 'Each row is checked here before anything is sent.'
+            : `${
+                blankRows > 0
+                  ? `${blankRows} rows have an empty name, category or unit and will not be sent. `
+                  : ''
+              }${
+                skipped === 0
+                  ? 'Every row is valid.'
+                  : mode === 'scan'
+                    ? 'Fill in the empty fields; incomplete rows will be skipped.'
+                    : 'Red rows will be skipped. Fix the CSV and paste it again.'
+              }`
+        }
+        actions={
+          <Button
+            onClick={() => void runImport()}
+            loading={busy}
+            disabled={validRows.length === 0}>
+            {busy ? null : <Upload />}
+            Import {validRows.length} products
+          </Button>
+        }>
+        {rows.length === 0 ? (
+          <EmptyState
+            icon={mode === 'csv' ? <ClipboardPaste /> : <ScanBarcode />}
+            title="Nothing to import yet"
+            description={
+              mode === 'csv'
+                ? 'Paste rows above, or press Fill sample to see the format.'
+                : 'Scan a barcode above to start the queue.'
+            }
+          />
+        ) : (
+          <PreviewTable rows={rows} editable={mode === 'scan'} onEdit={editScanRow} />
+        )}
+      </Card>
     </div>
   );
 }

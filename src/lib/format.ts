@@ -10,6 +10,28 @@ const DATE_TIME = new Intl.DateTimeFormat('en-IN', {
   hour12: true,
 });
 
+const RELATIVE = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const STEPS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+  ['year', 365 * 24 * 3600],
+  ['month', 30 * 24 * 3600],
+  ['week', 7 * 24 * 3600],
+  ['day', 24 * 3600],
+  ['hour', 3600],
+  ['minute', 60],
+];
+
+/** "2 days ago" for list columns; pair it with `fmtDateTime` in a title for the exact time. */
+export function fmtRelative(iso: string | Date | null | undefined): string {
+  if (!iso) return '—';
+  const d = iso instanceof Date ? iso : new Date(iso);
+  const seconds = (d.getTime() - Date.now()) / 1000;
+  if (Number.isNaN(seconds)) return '—';
+  for (const [unit, size] of STEPS) {
+    if (Math.abs(seconds) >= size) return RELATIVE.format(Math.round(seconds / size), unit);
+  }
+  return 'just now';
+}
+
 export function fmtDateTime(iso: string | Date | null | undefined): string {
   if (!iso) return '—';
   const d = iso instanceof Date ? iso : new Date(iso);

@@ -1,9 +1,18 @@
 'use client';
 
-import Image from 'next/image';
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  DatabaseZap,
+  Download,
+  Eraser,
+  RefreshCw,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 
-import { Badge, Button, Card, EmptyState } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, cn } from '@/components/ui';
 import {
   BarcodeLookupError,
   fetchRawBarcodeRecord,
@@ -169,7 +178,12 @@ export function OffDataPanel({
           : 'The full upstream record for the barcode: images, nutrition, everything.'
       }
       actions={
-        <Button variant="secondary" onClick={() => void fetchRecord()} loading={busy}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => void fetchRecord()}
+          loading={busy}>
+          {busy ? null : product ? <RefreshCw /> : <Download />}
           {product ? 'Fetch again' : 'Fetch'}
         </Button>
       }>
@@ -181,6 +195,7 @@ export function OffDataPanel({
 
       {!product ? (
         <EmptyState
+          icon={<DatabaseZap />}
           title="No cached data"
           description={
             barcodes.length === 0
@@ -201,14 +216,15 @@ export function OffDataPanel({
                     target="_blank"
                     rel="noreferrer"
                     className="group flex flex-col gap-1">
-                    <span className="relative block size-28 overflow-hidden rounded-lg border border-line bg-white">
-                      <Image
+                    <span className="block size-28 overflow-hidden rounded-lg border border-line bg-surface transition group-hover:border-brand/50">
+                      {/* Plain <img>, not next/image: Open*Facts image hosts are outside
+                          remotePatterns, which are fixed at build time (see CLAUDE.md). */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
                         src={img.url}
                         alt={img.label}
-                        fill
-                        sizes="112px"
-                        className="object-contain p-1"
-                        unoptimized
+                        loading="lazy"
+                        className="size-full object-contain p-1"
                       />
                     </span>
                     <span className="text-center text-xs font-semibold text-muted group-hover:text-brand-deep">
@@ -267,13 +283,25 @@ export function OffDataPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <SectionLabel>Raw JSON</SectionLabel>
               <span className="flex gap-2">
-                <Button variant="ghost" onClick={() => setShowRaw((v) => !v)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={showRaw}
+                  onClick={() => setShowRaw((v) => !v)}>
+                  <ChevronDown className={cn('transition', showRaw && 'rotate-180')} />
                   {showRaw ? 'Hide' : 'Show'}
                 </Button>
-                <Button variant="ghost" onClick={() => void copyRaw()}>
+                <Button variant="ghost" size="sm" onClick={() => void copyRaw()}>
+                  {copied ? <Check /> : <Copy />}
                   {copied ? 'Copied' : 'Copy'}
                 </Button>
-                <Button variant="ghost" onClick={() => onChange(null)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="hover:text-danger"
+                  title="Staged: takes effect when you save the product"
+                  onClick={() => onChange(null)}>
+                  <Eraser />
                   Clear
                 </Button>
               </span>
@@ -294,7 +322,7 @@ export function OffDataPanel({
   );
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
+function SectionLabel({ children }: { children: ReactNode }) {
   return (
     <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">
       {children}

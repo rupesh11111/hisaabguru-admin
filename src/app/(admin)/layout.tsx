@@ -1,31 +1,32 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
-import { Button, Spinner } from '@/components/ui';
+import { NAV } from '@/components/shell/nav';
+import { Sidebar } from '@/components/shell/sidebar';
+import { Topbar } from '@/components/shell/topbar';
+import { Button, cn, Spinner, ToastProvider } from '@/components/ui';
 import { usePendingProductCount } from '@/lib/catalog-events';
 import { hasAdminAccess, useSession } from '@/lib/session';
 
-const NAV = [
-  { href: '/', label: 'Overview' },
-  { href: '/products', label: 'Products' },
-  { href: '/catalog-options', label: 'Categories & Units' },
-  { href: '/shops', label: 'Shops' },
-  { href: '/users', label: 'Users' },
-  { href: '/plans', label: 'Plans' },
-  { href: '/referrals', label: 'Referrals' },
-  { href: '/app-release', label: 'App release' },
-  { href: '/roles', label: 'Roles' },
-  // Maps every table, so only SUPER_ADMIN (`*`) sees it; the API enforces the same.
-  { href: '/database', label: 'Database', superAdminOnly: true },
-];
+const COLLAPSE_KEY = 'hg-admin:sidebar-collapsed';
+const COLLAPSE_EVENT = 'hg-admin:sidebar';
+
+/** Same-tab toggles fire COLLAPSE_EVENT; other tabs fire `storage`. */
+function subscribeCollapse(onChange: () => void) {
+  window.addEventListener(COLLAPSE_EVENT, onChange);
+  window.addEventListener('storage', onChange);
+  return () => {
+    window.removeEventListener(COLLAPSE_EVENT, onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}
 
 /**
- * Auth gate for everything under (admin).
+ * Auth gate and app shell for everything under (admin).
  *
- * This is a convenience redirect, not the security boundary — every request is
+ * The redirect is a convenience, not the security boundary — every request is
  * independently authorized by the API's `admin:access` permission check, so a
  * user who forces their way to a route still gets 403s from the server.
  */
@@ -33,22 +34,31 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { state, signOut } = useSession();
   const router = useRouter();
   const pathname = usePathname();
+  const collapsed = useSyncExternalStore(
+    subscribeCollapse,
+    () => localStorage.getItem(COLLAPSE_KEY) === '1',
+    // No localStorage during prerender; the client corrects it on hydration.
+    () => false,
+  );
+  const toggleCollapsed = useCallback(() => {
+    localStorage.setItem(COLLAPSE_KEY, collapsed ? '0' : '1');
+    window.dispatchEvent(new Event(COLLAPSE_EVENT));
+  }, [collapsed]);
+
+  // The drawer remembers the page it was opened on, so navigating closes it.
+  const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  const drawerOpen = drawerPath === pathname;
+  const setDrawerOpen = (open: boolean) => setDrawerPath(open ? pathname : null);
 
   useEffect(() => {
     if (state.status === 'anonymous') router.replace('/login');
   }, [state.status, router]);
 
+  const authed = state.status === 'authenticated';
   const pendingProducts = usePendingProductCount(
-    state.status === 'authenticated' && hasAdminAccess(state.user),
+    authed && hasAdminAccess(state.user),
     pathname,
   );
-  const nav = NAV.filter(
-    (item) =>
-      !('superAdminOnly' in item) ||
-      (state.status === 'authenticated' && state.user.permissions.includes('*')),
-  );
-  const badgeFor = (href: string) =>
-    href === '/products' && pendingProducts ? pendingProducts : null;
 
   if (state.status === 'loading') {
     return (
@@ -57,16 +67,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </div>
     );
   }
-
   if (state.status === 'anonymous') return null;
 
-  if (!hasAdminAccess(state.user)) {
+  const { user } = state;
+  if (!hasAdminAccess(user)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
         <h1 className="text-xl font-bold text-ink">No admin access</h1>
         <p className="max-w-sm text-sm text-muted">
-          {state.user.phoneNumber} does not have the <code>admin:access</code> permission.
-          Ask a SUPER_ADMIN to grant it.
+          {user.phoneNumber} does not have the <code>admin:access</code> permission. Ask a
+          SUPER_ADMIN to grant it.
         </p>
         <Button variant="secondary" onClick={signOut}>
           Sign out
@@ -75,86 +85,49 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
+  const sections = NAV.map((s) => ({
+    ...s,
+    items: s.items.filter((i) => !i.superAdminOnly || user.permissions.includes('*')),
+  })).filter((s) => s.items.length > 0);
+  const badgeFor = (href: string) =>
+    href === '/products' && pendingProducts ? pendingProducts : null;
+
+  const sidebarProps = { sections, pathname, badgeFor, user, onSignOut: signOut };
+
   return (
-    <div className="flex min-h-screen">
-      <aside className="sidebar-brand hidden w-56 shrink-0 flex-col p-4 text-white md:flex">
-        <div className="flex items-center gap-3 pb-6">
-          {/* eslint-disable-next-line @next/next/no-img-element -- static 128px asset; next/image adds nothing here. */}
-          <img
-            src="/logo.png"
-            alt=""
-            width={40}
-            height={40}
-            className="size-10 shrink-0 rounded-xl"
+    <ToastProvider>
+      <div className="flex min-h-screen">
+        <aside
+          className={cn(
+            'sticky top-0 hidden h-screen shrink-0 transition-[width] duration-200 md:block',
+            collapsed ? 'w-[72px]' : 'w-60',
+          )}>
+          <Sidebar {...sidebarProps} collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
+        </aside>
+
+        {drawerOpen ? (
+          <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+            <div className="absolute inset-0 bg-ink/40" onClick={() => setDrawerOpen(false)} />
+            <aside className="absolute inset-y-0 left-0 w-64 shadow-2xl">
+              <Sidebar
+                {...sidebarProps}
+                collapsed={false}
+                onNavigate={() => setDrawerOpen(false)}
+              />
+            </aside>
+          </div>
+        ) : null}
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Topbar
+            pathname={pathname}
+            user={user}
+            onOpenMenu={() => setDrawerOpen(true)}
+            onSignOut={signOut}
           />
-          <span>
-            <span className="block text-[15px] font-extrabold leading-tight">
-              hisaabGuru
-            </span>
-            <span className="block text-[10.5px] font-bold uppercase tracking-wider opacity-80">
-              Admin
-            </span>
-          </span>
+          <main className="mx-auto w-full max-w-[1400px] flex-1 p-4 md:p-6 lg:p-8">{children}</main>
         </div>
-
-        <nav className="flex flex-1 flex-col gap-0.5">
-          {nav.map((item) => {
-            const active =
-              item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                  active
-                    ? 'bg-white/20 text-white'
-                    : 'text-white/85 hover:bg-white/10'
-                }`}>
-                {item.label}
-                {badgeFor(item.href) ? (
-                  <span
-                    className="tnum rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-brand-deep"
-                    title="Products awaiting review">
-                    {badgeFor(item.href)}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="mt-4 border-t border-white/20 pt-3">
-          <p className="tnum px-1 pb-2 text-xs text-white/75">
-            {state.user.phoneNumber}
-          </p>
-          <button
-            type="button"
-            onClick={signOut}
-            className="w-full rounded-lg border border-white/25 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/10">
-            Sign out
-          </button>
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sidebar collapses on narrow screens; this keeps navigation reachable. */}
-        <nav className="sidebar-brand flex gap-1 overflow-x-auto px-3 py-2 md:hidden">
-          {nav.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold text-white/85 hover:bg-white/10">
-              {item.label}
-              {badgeFor(item.href) ? (
-                <span className="tnum ml-1.5 rounded-full bg-white px-1.5 text-[11px] font-bold text-brand-deep">
-                  {badgeFor(item.href)}
-                </span>
-              ) : null}
-            </Link>
-          ))}
-        </nav>
-        <main className="mx-auto w-full max-w-6xl flex-1 p-6">{children}</main>
       </div>
-    </div>
+    </ToastProvider>
   );
 }

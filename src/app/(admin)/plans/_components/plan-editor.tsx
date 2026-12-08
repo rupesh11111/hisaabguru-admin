@@ -1,0 +1,253 @@
+'use client';
+
+import { Save, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+
+import { Badge, Button, Card, ConfirmDialog, Input, useToast } from '@/components/ui';
+import { plansApi } from '@/lib/api';
+import type { SubscriptionPlan } from '@/lib/types';
+
+const nf = new Intl.NumberFormat('en-IN');
+
+type Draft = {
+  label: string;
+  description: string;
+  priority: string;
+  maxShops: string;
+  maxItemsPerShop: string;
+  maxBillsPerMonth: string;
+  maxEmployeesPerShop: string;
+  priceMonthly: string;
+  priceYearly: string;
+};
+
+function toDraft(p: SubscriptionPlan): Draft {
+  return {
+    label: p.label,
+    description: p.description ?? '',
+    priority: String(p.priority),
+    maxShops: String(p.maxShops),
+    maxItemsPerShop: String(p.maxItemsPerShop),
+    maxBillsPerMonth: String(p.maxBillsPerMonth),
+    maxEmployeesPerShop: String(p.maxEmployeesPerShop),
+    priceMonthly: p.priceMonthly === null ? '' : String(p.priceMonthly / 100),
+    priceYearly: p.priceYearly === null ? '' : String(p.priceYearly / 100),
+  };
+}
+
+const INT = /^\d+$/;
+const PRICE = /^\d+(\.\d{1,2})?$/;
+
+const intError = (v: string) => (INT.test(v.trim()) ? undefined : 'Whole number, 0 or more.');
+// Blank is valid: it means "contact us" pricing.
+const priceError = (v: string) =>
+  v.trim() === '' || PRICE.test(v.trim()) ? undefined : 'Amount in rupees, e.g. 199 or 199.50.';
+
+/**
+ * Edits one plan. Changes reach clients through `/auth/me` (see "Plans are served, never
+ * mirrored" in the root CLAUDE.md), so a save is live for every subscriber at once.
+ */
+export function PlanEditor({
+  plan,
+  onClose,
+  onSaved,
+}: {
+  plan: SubscriptionPlan;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const [draft, setDraft] = useState<Draft>(() => toDraft(plan));
+  const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  const set = (key: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setDraft((d) => ({ ...d, [key]: e.target.value }));
+
+  const errors: Partial<Record<keyof Draft, string>> = {
+    label: draft.label.trim() ? undefined : 'Required.',
+    priority: intError(draft.priority),
+    maxShops: intError(draft.maxShops),
+    maxItemsPerShop: intError(draft.maxItemsPerShop),
+    maxBillsPerMonth: intError(draft.maxBillsPerMonth),
+    maxEmployeesPerShop: intError(draft.maxEmployeesPerShop),
+    priceMonthly: priceError(draft.priceMonthly),
+    priceYearly: priceError(draft.priceYearly),
+  };
+  const valid = Object.values(errors).every((e) => !e);
+  const original = toDraft(plan);
+  const dirty = (Object.keys(draft) as Array<keyof Draft>).some((k) => draft[k] !== original[k]);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      // Blank price means "contact us" pricing, which the API models as null.
+      const toMinor = (v: string) => (v.trim() === '' ? null : Math.round(Number(v) * 100));
+      await plansApi.update(plan.id, {
+        label: draft.label.trim(),
+        description: draft.description.trim() || undefined,
+        priority: Number(draft.priority),
+        maxShops: Number(draft.maxShops),
+        maxItemsPerShop: Number(draft.maxItemsPerShop),
+        maxBillsPerMonth: Number(draft.maxBillsPerMonth),
+        maxEmployeesPerShop: Number(draft.maxEmployeesPerShop),
+        priceMonthly: toMinor(draft.priceMonthly),
+        priceYearly: toMinor(draft.priceYearly),
+      });
+      toast.success(`"${draft.label.trim()}" saved.`);
+      setConfirming(false);
+      onSaved();
+    } catch (err) {
+      setConfirming(false);
+      toast.error(err instanceof Error ? err.message : 'Could not save the plan');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onSave = () => {
+    // A live plan's subscribers get the new limits immediately: make that explicit.
+    if (plan.subscribersCount > 0) setConfirming(true);
+    else void save();
+  };
+
+  return (
+    <div className="flex flex-col gap-6 pb-24">
+      <Card title={plan.label} subtitle="The plan key cannot be changed — existing subscriptions are tied to it.">
+        <dl className="grid gap-4 text-sm sm:grid-cols-4">
+          <Fact label="Key">
+            <span className="font-mono">{plan.key}</span>
+          </Fact>
+          <Fact label="Status">
+            {plan.archivedAt ? (
+              <Badge dot tone="danger" label="Archived" />
+            ) : (
+              <Badge dot tone="ok" label="Active" />
+            )}
+          </Fact>
+          <Fact label="Subscribers">
+            <span className="tnum">{nf.format(plan.subscribersCount)}</span>
+          </Fact>
+          <Fact label="Permissions">
+            <span className="tnum">{plan.permissions.length}</span> granted by this plan
+          </Fact>
+        </dl>
+      </Card>
+
+      <Section title="Details" hint="What shopkeepers see on the upgrade screen. Not localized.">
+        <Input label="Label" value={draft.label} onChange={set('label')} error={errors.label} />
+        <Input
+          label="Priority"
+          value={draft.priority}
+          inputMode="numeric"
+          onChange={set('priority')}
+          error={errors.priority}
+          hint="Sort order of plans."
+        />
+        <div className="sm:col-span-2">
+          <Input label="Description" value={draft.description} onChange={set('description')} />
+        </div>
+      </Section>
+
+      <Section title="Pricing" hint="In rupees. Stored in paise; what an order charges comes from the API.">
+        <Input
+          label="Price monthly (₹)"
+          value={draft.priceMonthly}
+          inputMode="decimal"
+          error={errors.priceMonthly}
+          hint="Leave blank for 'Custom / contact us'."
+          onChange={set('priceMonthly')}
+        />
+        <Input
+          label="Price yearly (₹)"
+          value={draft.priceYearly}
+          inputMode="decimal"
+          error={errors.priceYearly}
+          hint="Leave blank for 'Custom / contact us'."
+          onChange={set('priceYearly')}
+        />
+      </Section>
+
+      <Section title="Limits" hint="Enforced by the API on every request, for every subscriber of this plan.">
+        <Input
+          label="Max shops"
+          value={draft.maxShops}
+          inputMode="numeric"
+          error={errors.maxShops}
+          onChange={set('maxShops')}
+        />
+        <Input
+          label="Max items / shop"
+          value={draft.maxItemsPerShop}
+          inputMode="numeric"
+          error={errors.maxItemsPerShop}
+          onChange={set('maxItemsPerShop')}
+        />
+        <Input
+          label="Max bills / month"
+          value={draft.maxBillsPerMonth}
+          inputMode="numeric"
+          error={errors.maxBillsPerMonth}
+          onChange={set('maxBillsPerMonth')}
+        />
+        <Input
+          label="Max employees / shop"
+          value={draft.maxEmployeesPerShop}
+          inputMode="numeric"
+          error={errors.maxEmployeesPerShop}
+          onChange={set('maxEmployeesPerShop')}
+        />
+      </Section>
+
+      <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-5 py-3 shadow-lg">
+        <p className="text-sm text-muted">
+          {!dirty
+            ? 'No changes'
+            : !valid
+              ? 'Fix the highlighted fields to save.'
+              : plan.subscribersCount > 0
+                ? `Applies to ${nf.format(plan.subscribersCount)} subscriber${plan.subscribersCount === 1 ? '' : 's'} immediately.`
+                : 'Unsaved changes'}
+        </p>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={onClose} disabled={saving}>
+            <X />
+            {dirty ? 'Discard' : 'Close'}
+          </Button>
+          <Button onClick={onSave} loading={saving} disabled={!dirty || !valid}>
+            {saving ? null : <Save />}
+            Save plan
+          </Button>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirming}
+        title={`Save "${draft.label.trim()}"?`}
+        message={`${nf.format(plan.subscribersCount)} subscriber${plan.subscribersCount === 1 ? '' : 's'} on this plan get the new limits right away. New prices apply to orders placed from now on.`}
+        confirmLabel="Save plan"
+        tone="primary"
+        loading={saving}
+        onConfirm={() => void save()}
+        onCancel={() => setConfirming(false)}
+      />
+    </div>
+  );
+}
+
+function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  return (
+    <Card title={title} subtitle={hint}>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </Card>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</dt>
+      <dd className="mt-1 text-ink">{children}</dd>
+    </div>
+  );
+}

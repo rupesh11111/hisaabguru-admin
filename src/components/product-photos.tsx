@@ -1,9 +1,10 @@
 'use client';
 
+import { ImageOff, ImagePlus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 
-import { Button, Card, ConfirmDialog, ErrorNote } from '@/components/ui';
+import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorNote } from '@/components/ui';
 import { adminApi } from '@/lib/api';
 import type { ProductDetail } from '@/lib/types';
 
@@ -91,7 +92,7 @@ export function ProductPhotos({
   return (
     <Card
       title={`Photos (${photos.length}/${MAX_PHOTOS})`}
-      subtitle="These photos are shown in every shop. The first photo is the main one."
+      subtitle="Shown in every shop, and applied as soon as you add or remove one. The first photo is the main one."
       actions={
         <>
           <input
@@ -104,9 +105,11 @@ export function ProductPhotos({
           />
           <Button
             variant="secondary"
+            size="sm"
             onClick={() => input.current?.click()}
             loading={uploading}
             disabled={busy || full}>
+            {uploading ? null : <ImagePlus />}
             {uploading ? 'Uploading…' : 'Add photo'}
           </Button>
         </>
@@ -115,20 +118,32 @@ export function ProductPhotos({
         {error ? <ErrorNote message={error} /> : null}
 
         {photos.length === 0 ? (
-          <p className="text-sm text-muted">No photos yet.</p>
+          <EmptyState
+            icon={<ImageOff />}
+            title="No photos yet"
+            description="A clear front-of-pack photo is what shops see beside the name."
+          />
         ) : (
-          <ul className="flex flex-wrap gap-3">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {photos.map((url, i) => (
-              <li key={url} className="flex flex-col gap-1">
+              <li key={url} className="group relative">
                 <Frame>
                   <Photo url={url} alt={`${product.name} photo ${i + 1}`} />
                 </Frame>
+                {i === 0 ? (
+                  <span className="absolute top-1.5 left-1.5">
+                    <Badge label="Main" tone="ok" />
+                  </span>
+                ) : null}
                 <Button
-                  variant="ghost"
+                  variant="secondary"
+                  size="icon"
+                  className="absolute top-1.5 right-1.5 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100"
                   onClick={() => setConfirmUrl(url)}
                   disabled={busy}
+                  title="Remove photo"
                   aria-label={`Remove photo ${i + 1}`}>
-                  Remove
+                  <Trash2 />
                 </Button>
               </li>
             ))}
@@ -151,18 +166,20 @@ export function ProductPhotos({
         onConfirm={() => void remove()}
         onCancel={() => setConfirmUrl(null)}>
         {confirmUrl ? (
-          <Frame>
-            <Photo url={confirmUrl} alt={`${product.name} photo`} />
-          </Frame>
+          <span className="block size-32">
+            <Frame>
+              <Photo url={confirmUrl} alt={`${product.name} photo`} />
+            </Frame>
+          </span>
         ) : null}
       </ConfirmDialog>
     </Card>
   );
 }
 
-function Frame({ children }: { children: React.ReactNode }) {
+function Frame({ children }: { children: ReactNode }) {
   return (
-    <span className="block size-28 overflow-hidden rounded-lg border border-line bg-white">
+    <span className="block aspect-square w-full overflow-hidden rounded-lg border border-line bg-surface">
       {children}
     </span>
   );

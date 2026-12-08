@@ -159,11 +159,21 @@ export type UpsertProductInput = {
 
 /** Server-paginated page. `total` counts every match, not just this page. */
 export type ProductListPage = {
-  items: ProductListItem[];
+  items: Array<
+    ProductListItem & {
+      /** The shop whose typing created the row; null for upstream, admin, or a deleted shop. */
+      createdByShop: { id: string; shopName: string } | null;
+    }
+  >;
   total: number;
+  /** Per-tab counts under the same filters, ignoring the tab itself. */
+  scopeCounts: { global: number; local: number; rejected: number; all: number };
   limit: number;
   offset: number;
 };
+
+/** global = verified (prefilled for every shop), local = pending + rejected. */
+export type ProductScope = 'global' | 'local' | 'rejected';
 
 export type ProductListParams = {
   /** Matches name, category, or an exact barcode. */
@@ -172,6 +182,7 @@ export type ProductListParams = {
   offset?: number;
   includeArchived?: boolean;
   verification?: ProductVerification;
+  scope?: ProductScope;
   /** `upstream` = any third-party database (Open*Facts, barcodereport, upcitemdb). */
   source?: ProductSource | 'upstream';
   /** Wins over `includeArchived`. */
@@ -182,7 +193,7 @@ export type ProductListParams = {
   sort?: ProductSort;
 };
 
-export type ProductSort = 'name' | 'newest' | 'shops';
+export type ProductSort = 'name' | 'newest' | 'shops' | 'updated';
 
 export type MergePreview = {
   target: Pick<ProductListItem, 'id' | 'name' | 'category' | 'unit' | 'verification'>;

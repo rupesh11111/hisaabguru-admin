@@ -1,12 +1,24 @@
 'use client';
 
+import { AlertTriangle, ArrowRight, GitMerge, PackageSearch, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { Badge, Button, ErrorNote, Input, Spinner } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorNote,
+  Input,
+  Skeleton,
+  cn,
+} from '@/components/ui';
 import { adminApi } from '@/lib/api';
+import { PRODUCT_STATUS } from '@/lib/product-labels';
 import type { MergePreview, MergeResult, ProductListItem } from '@/lib/types';
 
 const SEARCH_DEBOUNCE_MS = 300;
+
+const STATUS = PRODUCT_STATUS;
 
 /**
  * Folds `source` into a product the admin picks. Three steps — pick, preview, confirm —
@@ -92,10 +104,11 @@ export function MergeProductDialog({
   }, [merging, onClose]);
 
   const shown = query.trim() ? results : [];
+  const step = !target ? 1 : preview ? 3 : 2;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Merge product"
@@ -103,15 +116,56 @@ export function MergeProductDialog({
         if (!merging) onClose();
       }}>
       <div
-        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-y-auto rounded-xl border border-line bg-surface p-6 shadow-xl"
+        className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-lg font-bold text-ink">Merge duplicate</h3>
-        <p className="mt-1 text-sm text-muted">
-          &quot;{source.name}&quot; will be folded into the product you pick and then
-          archived. This cannot be undone.
-        </p>
+        <header className="flex items-start justify-between gap-3 border-b border-line px-6 py-4">
+          <div className="min-w-0">
+            <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
+              <GitMerge className="size-5 text-muted" />
+              Merge duplicate
+            </h3>
+            <p className="mt-1 text-sm text-muted">
+              &quot;{source.name}&quot; will be folded into the product you pick and then
+              archived. This cannot be undone.
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Close"
+            onClick={onClose}
+            disabled={merging}>
+            <X />
+          </Button>
+        </header>
 
-        <div className="mt-4 flex flex-col gap-3">
+        <ol className="flex items-center gap-2 border-b border-line bg-ground/60 px-6 py-2.5 text-xs font-semibold">
+          {['Pick product to keep', 'Preview', 'Confirm'].map((label, i) => (
+            <li key={label} className="flex items-center gap-2">
+              {i > 0 ? <ArrowRight className="size-3 text-muted/60" /> : null}
+              <span
+                className={cn(
+                  'flex items-center gap-1.5',
+                  step === i + 1 ? 'text-ink' : step > i + 1 ? 'text-ok' : 'text-muted',
+                )}>
+                <span
+                  className={cn(
+                    'flex size-5 items-center justify-center rounded-full text-[11px]',
+                    step === i + 1
+                      ? 'bg-brand text-white'
+                      : step > i + 1
+                        ? 'bg-ok-tint text-ok'
+                        : 'bg-line text-muted',
+                  )}>
+                  {i + 1}
+                </span>
+                {label}
+              </span>
+            </li>
+          ))}
+        </ol>
+
+        <div className="flex flex-col gap-3 overflow-y-auto px-6 py-4">
           {error ? <ErrorNote message={error} /> : null}
 
           {!target ? (
@@ -124,40 +178,35 @@ export function MergeProductDialog({
                 autoFocus
               />
               {searching ? (
-                <div className="flex justify-center py-4">
-                  <Spinner />
+                <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+                  {[0, 1, 2].map((i) => (
+                    <Skeleton key={i} className="h-9" />
+                  ))}
                 </div>
               ) : shown.length === 0 ? (
-                <p className="text-sm text-muted">
-                  {query.trim() ? 'No other active product matches.' : 'Type to search.'}
-                </p>
+                <EmptyState
+                  icon={<PackageSearch />}
+                  title={query.trim() ? 'No match' : 'Search the catalog'}
+                  description={
+                    query.trim() ? 'No other active product matches.' : 'Type to search.'
+                  }
+                />
               ) : (
-                <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
+                <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-lg border border-line">
                   {shown.map((p) => (
                     <li key={p.id}>
                       <button
                         type="button"
                         onClick={() => void pick(p)}
-                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition hover:bg-ground">
+                        className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm transition hover:bg-ground">
                         <span className="min-w-0">
-                          <span className="block truncate font-semibold text-ink">
-                            {p.name}
-                          </span>
-                          <span className="block text-xs text-muted">
+                          <span className="block truncate font-semibold text-ink">{p.name}</span>
+                          <span className="block truncate text-xs text-muted">
                             {p.category} · {p.unit} · {p.shopsStockingCount} shops
                             {p.barcodes[0] ? ` · ${p.barcodes[0]}` : ''}
                           </span>
                         </span>
-                        <Badge
-                          label={
-                            p.verification === 'verified'
-                              ? 'Verified'
-                              : p.verification === 'rejected'
-                                ? 'Rejected'
-                                : 'Pending'
-                          }
-                          tone={p.verification === 'verified' ? 'ok' : 'neutral'}
-                        />
+                        <Badge dot {...STATUS[p.verification]} />
                       </button>
                     </li>
                   ))}
@@ -166,30 +215,32 @@ export function MergeProductDialog({
             </>
           ) : (
             <>
-              <div className="rounded-lg border border-line bg-ground p-3 text-sm">
-                <p className="text-xs font-bold uppercase tracking-wide text-muted">
-                  Keeping
-                </p>
-                <p className="font-semibold text-ink">{target.name}</p>
-                <p className="text-xs text-muted">
-                  {target.category} · {target.unit}
-                </p>
-                <button
-                  type="button"
-                  className="mt-1 text-xs font-semibold text-brand-deep hover:underline"
+              <div className="flex items-start justify-between gap-3 rounded-lg border border-line bg-ground p-3 text-sm">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted">Keeping</p>
+                  <p className="truncate font-semibold text-ink">{target.name}</p>
+                  <p className="text-xs text-muted">
+                    {target.category} · {target.unit}
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
                   disabled={merging}
                   onClick={() => {
                     setTarget(null);
                     setPreview(null);
                     setError(null);
                   }}>
-                  Pick a different product
-                </button>
+                  Change
+                </Button>
               </div>
 
               {previewing ? (
-                <div className="flex justify-center py-4">
-                  <Spinner />
+                <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-4 w-1/2" />
                 </div>
               ) : preview ? (
                 <MergeSummary preview={preview} />
@@ -198,7 +249,7 @@ export function MergeProductDialog({
           )}
         </div>
 
-        <div className="mt-6 flex justify-end gap-2">
+        <footer className="flex justify-end gap-2 border-t border-line px-6 py-4">
           <Button variant="secondary" onClick={onClose} disabled={merging}>
             Cancel
           </Button>
@@ -207,9 +258,10 @@ export function MergeProductDialog({
             onClick={() => void merge()}
             loading={merging}
             disabled={!preview || previewing}>
+            {merging ? null : <GitMerge />}
             Merge
           </Button>
-        </div>
+        </footer>
       </div>
     </div>
   );
@@ -235,9 +287,12 @@ function MergeSummary({ preview }: { preview: MergePreview }) {
       </ul>
 
       {preview.target.verification === 'verified' && preview.barcodes.length > 0 ? (
-        <p className="rounded-lg border border-accent/40 bg-accent-tint p-3 text-xs text-ink">
-          The kept product is <strong>Verified</strong>, so these barcodes will start
-          prefilling its name in every shop that scans them.
+        <p className="flex items-start gap-2 rounded-lg border border-accent/40 bg-accent-tint p-3 text-xs text-ink">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-accent-deep" />
+          <span>
+            The kept product is <strong>Global</strong>, so these barcodes will start
+            prefilling its name in every shop that scans them.
+          </span>
         </p>
       ) : null}
 

@@ -210,14 +210,16 @@ export const adminApi = {
     request<SqlResult>('/admin/sql', { method: 'POST', body: { sql } }),
 
   // Products catalog
-  listProducts: (params: ProductListParams = {}) =>
+  listProducts: (params: ProductListParams = {}, signal?: AbortSignal) =>
     request<ProductListPage>('/admin/products', {
+      signal,
       query: {
         query: params.query,
         limit: params.limit,
         offset: params.offset,
         includeArchived: params.includeArchived ? 'true' : undefined,
         verification: params.verification,
+        scope: params.scope,
         source: params.source,
         archived: params.archived,
         category: params.category,

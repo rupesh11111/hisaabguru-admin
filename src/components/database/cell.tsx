@@ -1,11 +1,15 @@
 'use client';
 
+import { Copy, EyeOff, X } from 'lucide-react';
+import { useEffect } from 'react';
+
+import { Button, cn, useToast } from '@/components/ui';
 import { fmtDateTime } from '@/lib/format';
 
 const MAX_INLINE = 80;
 const NUMERIC = new Set(['Int', 'BigInt', 'Float', 'Decimal', 'int2', 'int4', 'int8', 'float4', 'float8', 'numeric']);
 
-const isRedacted = (v: unknown) =>
+export const isRedacted = (v: unknown) =>
   typeof v === 'object' &&
   v !== null &&
   'redacted' in v &&
@@ -28,20 +32,22 @@ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
  */
 export function Cell({ value, type }: { value: unknown; type?: string }) {
   if (value === null || value === undefined) {
-    return <span className="text-xs italic text-muted/70">NULL</span>;
+    return <span className="text-xs text-muted/70 italic">NULL</span>;
   }
   if (isRedacted(value)) {
+    // Shown, not dropped: the reader must see that a value exists and is withheld.
     return (
       <span
-        className="rounded bg-ground px-1.5 py-0.5 font-mono text-[11px] text-muted"
+        className="inline-flex items-center gap-1 rounded-md border border-line bg-ground px-1.5 py-0.5 font-mono text-[11px] text-muted"
         title="Secret column — never sent to the browser">
-        ••••• hidden
+        <EyeOff className="size-3" />
+        hidden
       </span>
     );
   }
   if (typeof value === 'boolean') {
     return (
-      <span className={`font-mono text-xs ${value ? 'text-ok' : 'text-danger'}`}>
+      <span className={cn('font-mono text-xs', value ? 'text-ok' : 'text-danger')}>
         {String(value)}
       </span>
     );
@@ -51,7 +57,7 @@ export function Cell({ value, type }: { value: unknown; type?: string }) {
   }
   if (typeof value === 'string' && ISO.test(value)) {
     return (
-      <span className="tnum whitespace-nowrap font-mono text-xs text-ink" title={`${value} (UTC)`}>
+      <span className="tnum font-mono text-xs whitespace-nowrap text-ink" title={`${value} (UTC)`}>
         {fmtDateTime(value)}
       </span>
     );
@@ -60,7 +66,7 @@ export function Cell({ value, type }: { value: unknown; type?: string }) {
   const isJson = typeof value === 'object';
   return (
     <span
-      className={`whitespace-nowrap font-mono text-xs ${isJson ? 'text-brand-deep' : 'text-ink'}`}
+      className={cn('font-mono text-xs whitespace-nowrap', isJson ? 'text-brand-deep' : 'text-ink')}
       title={text.length > MAX_INLINE ? text : undefined}>
       {text.length > MAX_INLINE ? `${text.slice(0, MAX_INLINE)}…` : text}
     </span>
@@ -76,37 +82,54 @@ export function RowPanel({
   entries: Array<[string, unknown]>;
   onClose: () => void;
 }) {
+  const toast = useToast();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const copy = () => {
     // Repeated names would collapse in an object, so pairs are kept when names repeat.
     const names = entries.map(([n]) => n);
     const payload = new Set(names).size === names.length ? Object.fromEntries(entries) : entries;
-    void navigator.clipboard?.writeText(JSON.stringify(payload, null, 2)).catch(() => undefined);
+    const clip = navigator.clipboard;
+    if (!clip) {
+      toast.error('Clipboard is not available in this browser');
+      return;
+    }
+    clip
+      .writeText(JSON.stringify(payload, null, 2))
+      .then(() => toast.success('Row copied as JSON'))
+      .catch(() => toast.error('Could not copy the row'));
   };
+
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/30"
+      className="fixed inset-0 z-50 flex justify-end bg-ink/40 backdrop-blur-[2px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Row">
       <div
-        className="flex h-full w-full max-w-lg flex-col border-l border-line bg-surface shadow-xl"
+        className="flex h-full w-full max-w-lg flex-col border-l border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
-          <h3 className="font-bold text-ink">Row</h3>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={copy}
-              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-ground">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+          <div>
+            <h3 className="font-bold text-ink">Row</h3>
+            <p className="text-xs text-muted">{entries.length} fields · read-only</p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button variant="secondary" size="sm" onClick={copy}>
+              <Copy />
               Copy JSON
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-ground">
-              Close
-            </button>
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
+              <X />
+            </Button>
           </div>
         </div>
         <dl className="flex-1 divide-y divide-line overflow-y-auto">
@@ -115,16 +138,16 @@ export function RowPanel({
               v !== null && typeof v === 'object' && !isRedacted(v) ? JSON.stringify(v, null, 2) : null;
             return (
               <div key={`${i}:${c}`} className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 px-5 py-2.5">
-                <dt className="break-all font-mono text-xs font-semibold text-muted">{c}</dt>
+                <dt className="font-mono text-xs font-semibold break-all text-muted">{c}</dt>
                 <dd className="min-w-0">
                   {pretty ? (
-                    <pre className="overflow-x-auto whitespace-pre-wrap break-all font-mono text-xs text-ink">
+                    <pre className="overflow-x-auto rounded-md bg-ground p-2 font-mono text-xs break-all whitespace-pre-wrap text-ink">
                       {pretty}
                     </pre>
                   ) : v === null || v === undefined || isRedacted(v) ? (
                     <Cell value={v} />
                   ) : (
-                    <span className="whitespace-pre-wrap break-all font-mono text-xs text-ink">
+                    <span className="font-mono text-xs break-all whitespace-pre-wrap text-ink">
                       {String(v)}
                     </span>
                   )}
@@ -146,6 +169,7 @@ export function downloadCsv(filename: string, headers: string[], rows: unknown[]
     ...rows.map((r) => r.map((v) => (v === null || v === undefined ? '' : esc(cellText(v)))).join(',')),
   ];
   const url = URL.createObjectURL(
+    // The BOM makes Excel read the file as UTF-8 (Hindi names, ₹).
     new Blob([`﻿${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8' }),
   );
   const a = document.createElement('a');
