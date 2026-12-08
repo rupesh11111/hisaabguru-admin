@@ -84,6 +84,8 @@ export type ProductListItem = {
   /** Published by the upstream quality check, not by an admin. */
   autoVerified: boolean;
   imageUrl: string | null;
+  /** Every photo, first shown first; `imageUrl` is the first of these. Absent from an older API. */
+  imageUrls?: string[];
   /** How many distinct shops independently typed the same name. Ranking only. */
   consensusShops: number;
   archivedAt: string | null;

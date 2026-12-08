@@ -11,6 +11,7 @@ export { ConfirmDialog, ErrorNote, ToastProvider, useToast } from './feedback';
 export { Checkbox, Input, SearchInput, Textarea } from './input';
 export { DropdownMenu, FilterSelect, type MenuItem } from './menu';
 export { Pagination } from './pagination';
+export { PhotoViewer } from './photo-viewer';
 export { Skeleton, Spinner } from './spinner';
 export {
   DataTable,

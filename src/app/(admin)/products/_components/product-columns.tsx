@@ -2,8 +2,9 @@
 
 import { ImageOff, MoreHorizontal } from 'lucide-react';
 import Link from 'next/link';
+import { useState } from 'react';
 
-import { Badge, type Column } from '@/components/ui';
+import { Badge, PhotoViewer, type Column } from '@/components/ui';
 import { fmtDateTime, fmtRelative } from '@/lib/format';
 import { PRODUCT_SOURCE_LABEL, productStatus } from '@/lib/product-labels';
 import type { ProductListPage } from '@/lib/types';
@@ -16,6 +17,34 @@ const SOURCE_LABEL = PRODUCT_SOURCE_LABEL;
 
 const nf = new Intl.NumberFormat('en-IN');
 
+/** The row's first photo; a click opens every photo full size without opening the row. */
+function ProductThumb({ name, photos }: { name: string; photos: string[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(true);
+        }}
+        title={photos.length > 1 ? `View ${photos.length} photos` : 'View photo'}
+        aria-label={`View photos of ${name}`}
+        className="relative size-10 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-line bg-ground transition hover:ring-2 hover:ring-brand focus-visible:outline-2 focus-visible:outline-brand">
+        {/* Plain <img>: provider CDN hosts are open-ended (see CLAUDE.md). */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={photos[0]} alt="" loading="lazy" className="size-full object-cover" />
+        {photos.length > 1 ? (
+          <span className="tnum absolute right-0 bottom-0 rounded-tl-md bg-ink/75 px-1 text-[10px] font-bold text-white">
+            {photos.length}
+          </span>
+        ) : null}
+      </button>
+      {open ? <PhotoViewer photos={photos} title={name} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
 export function productColumns(onAction: (action: RowAction, row: ProductRow) => void): Column<ProductRow>[] {
   return [
     {
@@ -25,13 +54,9 @@ export function productColumns(onAction: (action: RowAction, row: ProductRow) =>
       cell: (p) => (
         <div className="flex min-w-0 items-center gap-3">
           {p.imageUrl ? (
-            // Plain <img>: provider CDN hosts are open-ended (see CLAUDE.md).
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={p.imageUrl}
-              alt=""
-              loading="lazy"
-              className="size-10 shrink-0 rounded-lg border border-line bg-ground object-cover"
+            <ProductThumb
+              name={p.name}
+              photos={p.imageUrls?.length ? p.imageUrls : [p.imageUrl]}
             />
           ) : (
             <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-dashed border-line text-muted/60">

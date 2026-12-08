@@ -4,7 +4,15 @@ import { ImageOff, ImagePlus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorNote } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorNote,
+  PhotoViewer,
+} from '@/components/ui';
 import { adminApi } from '@/lib/api';
 import type { ProductDetail } from '@/lib/types';
 
@@ -40,6 +48,8 @@ export function ProductPhotos({
   /** The photo awaiting confirmation. */
   const [confirmUrl, setConfirmUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Index of the photo open full size. */
+  const [viewing, setViewing] = useState<number | null>(null);
 
   const photos = photosOf(product);
   const full = photos.length >= MAX_PHOTOS;
@@ -127,9 +137,15 @@ export function ProductPhotos({
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {photos.map((url, i) => (
               <li key={url} className="group relative">
-                <Frame>
-                  <Photo url={url} alt={`${product.name} photo ${i + 1}`} />
-                </Frame>
+                <button
+                  type="button"
+                  onClick={() => setViewing(i)}
+                  aria-label={`View photo ${i + 1}`}
+                  className="block w-full cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:outline-brand">
+                  <Frame>
+                    <Photo url={url} alt={`${product.name} photo ${i + 1}`} />
+                  </Frame>
+                </button>
                 {i === 0 ? (
                   <span className="absolute top-1.5 left-1.5">
                     <Badge label="Main" tone="ok" />
@@ -156,6 +172,15 @@ export function ProductPhotos({
             : 'JPEG, PNG or WebP, up to 5 MB.'}
         </p>
       </div>
+
+      {viewing !== null ? (
+        <PhotoViewer
+          photos={photos}
+          startIndex={viewing}
+          title={product.name}
+          onClose={() => setViewing(null)}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={confirmUrl !== null}
