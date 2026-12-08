@@ -82,4 +82,5 @@ export function diffForm(form: Form, baseline: Form): string[] {
 export {
   PRODUCT_SOURCE_LABEL as SOURCE_LABEL,
   PRODUCT_STATUS as STATUS,
+  productStatus,
 } from '@/lib/product-labels';

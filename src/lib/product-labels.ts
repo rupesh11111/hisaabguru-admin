@@ -11,6 +11,17 @@ export const PRODUCT_STATUS: Record<ProductVerification, { label: string; tone: 
   rejected: { label: 'Rejected', tone: 'danger' },
 };
 
+/** The status badge for a row, telling a machine's "Global" apart from an admin's. */
+export function productStatus(p: {
+  verification: ProductVerification;
+  autoVerified?: boolean;
+}): { label: string; tone: BadgeTone } {
+  const base = PRODUCT_STATUS[p.verification];
+  return p.verification === 'verified' && p.autoVerified
+    ? { ...base, label: 'Global · Auto' }
+    : base;
+}
+
 export const PRODUCT_SOURCE_LABEL: Record<ProductSource, string> = {
   openfoodfacts: 'Open*Facts',
   barcodereport: 'barcodereport',

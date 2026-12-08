@@ -5,14 +5,13 @@ import Link from 'next/link';
 
 import { Badge, type Column } from '@/components/ui';
 import { fmtDateTime, fmtRelative } from '@/lib/format';
-import { PRODUCT_SOURCE_LABEL, PRODUCT_STATUS } from '@/lib/product-labels';
+import { PRODUCT_SOURCE_LABEL, productStatus } from '@/lib/product-labels';
 import type { ProductListPage } from '@/lib/types';
 
 import { RowActions, type RowAction } from './row-actions';
 
 export type ProductRow = ProductListPage['items'][number];
 
-const STATUS = PRODUCT_STATUS;
 const SOURCE_LABEL = PRODUCT_SOURCE_LABEL;
 
 const nf = new Intl.NumberFormat('en-IN');
@@ -68,7 +67,7 @@ export function productColumns(onAction: (action: RowAction, row: ProductRow) =>
       width: 'w-32',
       cell: (p) => (
         <span className="flex flex-col items-start gap-1">
-          <Badge dot {...STATUS[p.verification]} />
+          <Badge dot {...productStatus(p)} />
           {p.consensusShops >= 3 ? (
             <span className="text-[11px] text-muted">{p.consensusShops} shops agree</span>
           ) : null}

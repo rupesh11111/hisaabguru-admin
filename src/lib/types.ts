@@ -81,6 +81,8 @@ export type ProductListItem = {
   shopsStockingCount: number;
   source: ProductSource;
   verification: ProductVerification;
+  /** Published by the upstream quality check, not by an admin. */
+  autoVerified: boolean;
   imageUrl: string | null;
   /** How many distinct shops independently typed the same name. Ranking only. */
   consensusShops: number;

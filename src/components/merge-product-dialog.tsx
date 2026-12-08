@@ -13,12 +13,10 @@ import {
   cn,
 } from '@/components/ui';
 import { adminApi } from '@/lib/api';
-import { PRODUCT_STATUS } from '@/lib/product-labels';
+import { productStatus } from '@/lib/product-labels';
 import type { MergePreview, MergeResult, ProductListItem } from '@/lib/types';
 
 const SEARCH_DEBOUNCE_MS = 300;
-
-const STATUS = PRODUCT_STATUS;
 
 /**
  * Folds `source` into a product the admin picks. Three steps — pick, preview, confirm —
@@ -206,7 +204,7 @@ export function MergeProductDialog({
                             {p.barcodes[0] ? ` · ${p.barcodes[0]}` : ''}
                           </span>
                         </span>
-                        <Badge dot {...STATUS[p.verification]} />
+                        <Badge dot {...productStatus(p)} />
                       </button>
                     </li>
                   ))}

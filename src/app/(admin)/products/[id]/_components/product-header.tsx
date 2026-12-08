@@ -18,7 +18,7 @@ import { Badge, Button, DropdownMenu, PageHeader, type MenuItem } from '@/compon
 import { fmtRelative } from '@/lib/format';
 import type { ProductDetail } from '@/lib/types';
 
-import { SOURCE_LABEL, STATUS } from './form';
+import { SOURCE_LABEL, productStatus } from './form';
 
 export type HeaderAction = 'approve' | 'reject' | 'archive' | 'restore' | 'merge' | 'delete';
 
@@ -128,7 +128,7 @@ export function ProductHeader({
             title={name.trim() || product.name}
             description={
               <span className="flex flex-wrap items-center gap-2">
-                <Badge dot {...STATUS[product.verification]} />
+                <Badge dot {...productStatus(product)} />
                 {merged ? (
                   <Badge label="Merged" />
                 ) : archived ? (

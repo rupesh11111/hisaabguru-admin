@@ -88,8 +88,9 @@ into every shop that has not customised that field and notifies them by push. Bo
 cross-tenant and audited — see `hisaabguru-backend/CLAUDE.md` before changing anything
 on the API side of this.
 
-Approval stays a human act even for rows from a third-party database: provenance is not
-trust (Open*Facts returns French names, barcodes as names). The products list's bulk
-approve/reject is capped at 25, matching the API's `VerifyManyDto` — do not add "approve
-all" or an auto-verify for upstream rows. Pages that change the pending count call
+Third-party rows whose name passes the API's upstream quality check publish themselves
+(`autoVerified`, shown as "Global · Auto" via `productStatus()`); the rest, and every
+shop-typed row, wait for a human. The rule lives in the API only — do not add a second
+one here. The products list's bulk approve/reject is capped at 25, matching the API's
+`VerifyManyDto` — do not add "approve all". Pages that change the pending count call
 `notifyCatalogChanged()` (`lib/catalog-events.ts`) so the sidebar badge refreshes.

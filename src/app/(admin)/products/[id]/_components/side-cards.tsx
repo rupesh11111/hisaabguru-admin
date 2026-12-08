@@ -8,7 +8,7 @@ import { Badge, Card, EmptyState } from '@/components/ui';
 import { fmtDateTime, fmtRelative } from '@/lib/format';
 import type { ProductCorrection, ProductDetail } from '@/lib/types';
 
-import { SOURCE_LABEL, STATUS } from './form';
+import { SOURCE_LABEL, productStatus } from './form';
 
 const nf = new Intl.NumberFormat('en-IN');
 
@@ -27,7 +27,7 @@ export function FactsCard({
     <Card title="Facts">
       <dl className="flex flex-col gap-3 text-sm">
         <Fact label="Status">
-          <Badge dot {...STATUS[product.verification]} />
+          <Badge dot {...productStatus(product)} />
         </Fact>
         <Fact label="Source">{SOURCE_LABEL[product.source] ?? product.source}</Fact>
         <Fact label="Created by">
