@@ -15,7 +15,16 @@ import type { CatalogOption, ProductCorrection, ProductDetail } from '@/lib/type
 
 import { BarcodesCard } from './barcodes-card';
 import { DetailsCard } from './details-card';
-import { EMPTY_FORM, PACK_SIZE_MAX, diffForm, formOf, matchCategory, type Form } from './form';
+import {
+  EMPTY_FORM,
+  PACK_SIZE_MAX,
+  SHELF_LIFE_MAX,
+  diffForm,
+  formOf,
+  matchCategory,
+  shelfLifeValid,
+  type Form,
+} from './form';
 import { ProductHeader, type HeaderAction } from './product-header';
 import { SaveBar } from './save-bar';
 import { SaveConfirm } from './save-confirm';
@@ -126,6 +135,11 @@ export function ProductEditor({ id }: { id: string }) {
       toast.error('Name, category and unit are all required');
       return;
     }
+    if (!shelfLifeValid(form.shelfLifeDays)) {
+      setError(`Shelf life must be between 1 and ${SHELF_LIFE_MAX} days`);
+      toast.error(`Shelf life must be between 1 and ${SHELF_LIFE_MAX} days`);
+      return;
+    }
     setError(null);
     setConfirmSave(true);
   };
@@ -140,6 +154,7 @@ export function ProductEditor({ id }: { id: string }) {
         unit: form.unit.trim(),
         // Null, not undefined: omitting it would leave a cleared field on the server.
         packSize: form.packSize.trim() || null,
+        defaultShelfLifeDays: form.shelfLifeDays.trim() ? Number(form.shelfLifeDays) : null,
         barcodes: form.barcodes,
         openFoodFactsData: form.offData,
       };

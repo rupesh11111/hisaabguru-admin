@@ -57,6 +57,7 @@ export function SaveConfirm({
           <li>Category: {form.category.trim()}</li>
           <li>Unit: {form.unit.trim()}</li>
           <li>Pack size: {form.packSize.trim() || 'None'}</li>
+          <li>Shelf life: {form.shelfLifeDays.trim() ? `${form.shelfLifeDays} days` : 'None'}</li>
           <li>Barcodes: {form.barcodes.length > 0 ? form.barcodes.join(', ') : 'None'}</li>
         </ul>
       ) : changes.length > 0 ? (

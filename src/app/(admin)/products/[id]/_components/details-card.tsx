@@ -3,7 +3,7 @@
 import { Card, Input } from '@/components/ui';
 import type { CatalogOption } from '@/lib/types';
 
-import { PACK_SIZE_MAX, type Form } from './form';
+import { PACK_SIZE_MAX, SHELF_LIFE_MAX, shelfLifeValid, type Form } from './form';
 
 export function DetailsCard({
   form,
@@ -51,6 +51,15 @@ export function DetailsCard({
           placeholder="100 g"
           maxLength={PACK_SIZE_MAX}
           hint="How much is in one pack. Unit says how the item is counted."
+        />
+        <Input
+          label="Shelf life (days)"
+          inputMode="numeric"
+          value={form.shelfLifeDays}
+          onChange={(e) => onChange({ shelfLifeDays: e.target.value.replace(/[^0-9]/g, '') })}
+          placeholder="e.g. 180"
+          error={shelfLifeValid(form.shelfLifeDays) ? undefined : `Between 1 and ${SHELF_LIFE_MAX} days`}
+          hint="Optional. Suggests the expiry date to shops when they buy this item; each shop can change it."
         />
       </div>
     </Card>

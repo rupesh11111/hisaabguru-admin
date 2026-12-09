@@ -96,6 +96,8 @@ export type ProductListItem = {
 };
 
 export type ProductDetail = ProductListItem & {
+  /** Absent from an older API. */
+  defaultShelfLifeDays?: number | null;
   mergedInto: { id: string; name: string } | null;
   /** Every photo, first shown first; `imageUrl` is the first of these. */
   imageUrls: string[];
@@ -149,6 +151,8 @@ export type UpsertProductInput = {
   unit: string;
   /** Omit to leave it as it is; `null` clears it. */
   packSize?: string | null;
+  /** Suggested shelf life for shops, in days. Omit to leave it; `null` clears it. */
+  defaultShelfLifeDays?: number | null;
   barcodes?: string[];
   /** Stored on the audit row. */
   reason?: string;

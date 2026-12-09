@@ -13,9 +13,20 @@ export type Form = {
   category: string;
   unit: string;
   packSize: string;
+  /** Whole days, blank for none. Only a suggestion: each shop can change its own. */
+  shelfLifeDays: string;
   barcodes: string[];
   offData: Json | null;
 };
+
+export const SHELF_LIFE_MAX = 3650;
+
+/** Blank, or a whole number of days the API accepts. */
+export function shelfLifeValid(text: string): boolean {
+  if (text.trim() === '') return true;
+  const n = Number(text);
+  return Number.isInteger(n) && n >= 1 && n <= SHELF_LIFE_MAX;
+}
 
 /** The API's limit. OFF text can run longer, and a prefill must not fail the save. */
 export const PACK_SIZE_MAX = 40;
@@ -25,6 +36,7 @@ export const EMPTY_FORM: Form = {
   category: '',
   unit: 'piece',
   packSize: '',
+  shelfLifeDays: '',
   barcodes: [],
   offData: null,
 };
@@ -35,6 +47,7 @@ export function formOf(p: ProductDetail): Form {
     category: p.category,
     unit: p.unit,
     packSize: p.packSize ?? '',
+    shelfLifeDays: p.defaultShelfLifeDays ? String(p.defaultShelfLifeDays) : '',
     barcodes: p.barcodes,
     offData: p.openFoodFactsData,
   };
@@ -63,6 +76,9 @@ export function diffForm(form: Form, baseline: Form): string[] {
   if (form.unit !== baseline.unit) out.push(`Unit: "${baseline.unit}" → "${form.unit}"`);
   if (form.packSize !== baseline.packSize) {
     out.push(`Pack size: "${baseline.packSize}" → "${form.packSize}"`);
+  }
+  if (form.shelfLifeDays !== baseline.shelfLifeDays) {
+    out.push(`Shelf life: "${baseline.shelfLifeDays || 'none'}" → "${form.shelfLifeDays || 'none'}" days`);
   }
 
   const added = form.barcodes.filter((b) => !baseline.barcodes.includes(b));
