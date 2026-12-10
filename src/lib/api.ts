@@ -502,6 +502,55 @@ export const referralsApi = {
     }),
 };
 
+// ----- GST invoices -----
+
+export type InvoiceSummary = {
+  id: string;
+  kind: 'INVOICE' | 'CREDIT_NOTE';
+  number: string;
+  issuedAt: string;
+  /** Paise, GST included. */
+  total: number;
+  currency: string;
+  description: string;
+  buyerName: string;
+  buyerPhone: string;
+};
+
+export type InvoicePage = { items: InvoiceSummary[]; nextCursor: string | null };
+
+/** hisaabGuru's own GST registration, printed as the seller. */
+export type BillingProfile = {
+  legalName: string;
+  gstin: string;
+  address: string;
+  stateCode: string;
+  sacCode: string;
+  gstRate: number;
+  invoicePrefix: string;
+  email: string | null;
+  phone: string | null;
+  /** Payments before this get no invoice. */
+  invoicesFrom: string;
+  updatedAt: string;
+};
+
+export type BillingProfileInput = Omit<BillingProfile, 'stateCode' | 'updatedAt'>;
+
+/**
+ * Invoices are issued by the API on its own after each payment; the panel only reads
+ * them and, for a super admin, sets the seller details they print.
+ */
+export const invoicesApi = {
+  page: (q?: string, cursor?: string) =>
+    request<InvoicePage>('/admin/invoices/page', { query: { q: q || undefined, cursor } }),
+  /** The printable document, rendered by the API so the app's PDF matches it. */
+  document: (id: string) => request<{ number: string; html: string }>(`/admin/invoices/${id}`),
+  profile: () => request<BillingProfile | null>('/admin/billing-profile'),
+  saveProfile: (input: BillingProfileInput) =>
+    request<BillingProfile>('/admin/billing-profile', { method: 'PUT', body: input }),
+};
+
 // ----- App releases -----
 
 export type AppReleasePlatform = 'android' | 'ios';

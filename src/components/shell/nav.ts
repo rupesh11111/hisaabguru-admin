@@ -1,5 +1,6 @@
 import {
   Database,
+  FileText,
   Gift,
   KeyRound,
   LayoutDashboard,
@@ -42,6 +43,7 @@ export const NAV: NavSection[] = [
       { href: '/users', label: 'Users', icon: Users },
       { href: '/plans', label: 'Plans', icon: WalletCards },
       { href: '/referrals', label: 'Referrals', icon: Gift },
+      { href: '/invoices', label: 'GST invoices', icon: FileText },
     ],
   },
   {
