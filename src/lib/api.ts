@@ -299,6 +299,12 @@ export const adminApi = {
       body,
     });
   },
+  /** Copies one stocking shop's photo onto the product, first. Then every shop sees it. */
+  addProductPhotoFromShop: (id: string, url: string) =>
+    request<ProductDetail>(`/admin/products/${id}/photos/from-shop`, {
+      method: 'POST',
+      body: { url },
+    }),
   removeProductPhoto: (id: string, url: string) =>
     request<ProductDetail>(`/admin/products/${id}/photos`, {
       method: 'DELETE',

@@ -2,9 +2,10 @@
 
 import { History, Store } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
-import { Badge, Card, EmptyState } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, useToast } from '@/components/ui';
+import { adminApi } from '@/lib/api';
 import { fmtDateTime, fmtRelative } from '@/lib/format';
 import type { ProductCorrection, ProductDetail } from '@/lib/types';
 
@@ -106,7 +107,36 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function StockedByCard({ stockedBy }: { stockedBy: ProductDetail['stockedBy'] }) {
+/** Same cap as the API's `assertProductPhotoRoom`. */
+const MAX_PRODUCT_PHOTOS = 8;
+
+export function StockedByCard({
+  productId,
+  stockedBy,
+  productPhotoCount,
+  onPhotoCopied,
+}: {
+  productId: string;
+  stockedBy: ProductDetail['stockedBy'];
+  productPhotoCount: number;
+  onPhotoCopied: (updated: ProductDetail) => void;
+}) {
+  const toast = useToast();
+  const [copying, setCopying] = useState<string | null>(null);
+  const full = productPhotoCount >= MAX_PRODUCT_PHOTOS;
+
+  const copy = async (url: string, shopName: string) => {
+    setCopying(url);
+    try {
+      onPhotoCopied(await adminApi.addProductPhotoFromShop(productId, url));
+      toast.success(`${shopName}'s photo now shows in every shop.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not copy the photo');
+    } finally {
+      setCopying(null);
+    }
+  };
+
   return (
     <Card flush title="Stocked by" subtitle={`${nf.format(stockedBy.length)} shop(s)`}>
       {stockedBy.length === 0 ? (
@@ -138,6 +168,29 @@ export function StockedByCard({ stockedBy }: { stockedBy: ProductDetail['stocked
                   {customised.length > 0 ? (
                     <span className="mt-1 block text-[11px] text-accent-deep">
                       Customised {customised.join(', ')}
+                    </span>
+                  ) : null}
+                  {(s.imageUrls ?? []).length > 0 ? (
+                    <span className="mt-2 flex flex-wrap gap-2">
+                      {s.imageUrls.map((url) => (
+                        <span key={url} className="flex flex-col items-start gap-1">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- next/image needs build-time remotePatterns; see product-photos.tsx. */}
+                          <img
+                            src={url}
+                            alt={`${s.shopName}'s photo`}
+                            className="size-16 rounded-md border border-line object-cover"
+                          />
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            loading={copying === url}
+                            disabled={full || (copying !== null && copying !== url)}
+                            title={full ? 'This product already has 8 photos' : undefined}
+                            onClick={() => void copy(url, s.shopName)}>
+                            Use for every shop
+                          </Button>
+                        </span>
+                      ))}
                     </span>
                   ) : null}
                 </span>

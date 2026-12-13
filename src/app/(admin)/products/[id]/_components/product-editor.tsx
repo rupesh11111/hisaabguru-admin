@@ -369,7 +369,14 @@ export function ProductEditor({ id }: { id: string }) {
           {product ? (
             <>
               <FactsCard product={product} stockedCount={stockedBy.length} />
-              <StockedByCard stockedBy={stockedBy} />
+              <StockedByCard
+                productId={product.id}
+                stockedBy={stockedBy}
+                productPhotoCount={product.imageUrls.length}
+                onPhotoCopied={(updated) =>
+                  setProduct((prev) => (prev ? { ...prev, ...updated } : updated))
+                }
+              />
               <CorrectionsCard corrections={corrections} />
             </>
           ) : (

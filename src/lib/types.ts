@@ -121,6 +121,8 @@ export type ProductDetail = ProductListItem & {
     nameCustomized: boolean;
     categoryCustomized: boolean;
     unitCustomized: boolean;
+    /** The shop's own photos of this item; seen by that shop only, until copied. */
+    imageUrls: string[];
   }>;
 };
 
@@ -259,6 +261,8 @@ export type CatalogOption = {
   labelEnglish: string;
   sortOrder: number;
   isSystem: boolean;
+  /** Added by a barcode lookup with English labels only; cleared once its labels are edited. */
+  autoAdded: boolean;
   archivedAt: string | null;
   usage: { inventory: number; products: number };
 };

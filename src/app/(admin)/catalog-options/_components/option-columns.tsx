@@ -55,6 +55,8 @@ export function optionColumns(
             <Badge label="Archived" tone="danger" />
           ) : o.isSystem ? (
             <Badge label="System" tone="accent" />
+          ) : o.autoAdded ? (
+            <Badge label="Auto · translate" tone="accent" dot />
           ) : null}
         </span>
       ),
