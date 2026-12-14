@@ -2,15 +2,28 @@
 
 import { useState } from 'react';
 
-import { ConfirmDialog, ErrorNote, Input } from '@/components/ui';
+import { ConfirmDialog, ErrorNote, Input, Select, Switch } from '@/components/ui';
 import { ApiError, catalogOptionsApi } from '@/lib/api';
-import type { CatalogOption, CatalogOptionKind } from '@/lib/types';
+import type {
+  CatalogOption,
+  CatalogOptionKind,
+  LooseOptionFields,
+  SaleStyle,
+} from '@/lib/types';
+
+import { KIND_NOUN, SALE_STYLE_OPTIONS } from './option-kinds';
 
 type LabelDraft = {
   labelHinglish: string;
   labelHindi: string;
   labelEnglish: string;
   sortOrder: string;
+  saleStyle: SaleStyle | '';
+  allowsFraction: boolean;
+  smallUnit: string;
+  smallPer: string;
+  /** Comma-separated, as typed: "0.25, 0.5, 1, 5". */
+  amounts: string;
 };
 
 const EMPTY_LABELS: LabelDraft = {
@@ -18,6 +31,11 @@ const EMPTY_LABELS: LabelDraft = {
   labelHindi: '',
   labelEnglish: '',
   sortOrder: '',
+  saleStyle: '',
+  allowsFraction: false,
+  smallUnit: '',
+  smallPer: '',
+  amounts: '',
 };
 
 function toDraft(o: CatalogOption): LabelDraft {
@@ -26,6 +44,43 @@ function toDraft(o: CatalogOption): LabelDraft {
     labelHindi: o.labelHindi,
     labelEnglish: o.labelEnglish,
     sortOrder: String(o.sortOrder),
+    saleStyle: o.saleStyle ?? '',
+    allowsFraction: o.allowsFraction,
+    smallUnit: o.smallUnit ?? '',
+    smallPer: o.smallPer === null ? '' : String(o.smallPer),
+    amounts: o.amounts.join(', '),
+  };
+}
+
+/** Up to six positive numbers with at most three places, or null when the text is not that. */
+function parseAmounts(text: string): number[] | null {
+  const parts = text
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length > 6) return null;
+  const nums = parts.map((p) => (/^\d{1,6}(\.\d{1,3})?$/.test(p) ? Number(p) : NaN));
+  return nums.every((n) => n > 0) ? nums : null;
+}
+
+/** The loose-goods fields this kind takes; the API refuses the others. */
+function looseOf(kind: CatalogOptionKind, d: LabelDraft): LooseOptionFields | string {
+  const saleStyle = d.saleStyle || null;
+  if (kind === 'CATEGORY') return { saleStyle };
+  const amounts = parseAmounts(d.amounts);
+  if (!amounts) return 'Amounts: up to 6 numbers separated by commas, like 0.25, 0.5, 1.';
+  if (kind === 'PACK') return { saleStyle, amounts };
+  const smallUnit = d.smallUnit.trim() || null;
+  const per = d.smallPer.trim();
+  if ((smallUnit === null) !== (per === '') || (per && !/^\d+$/.test(per))) {
+    return 'Small unit needs both its name and how many make one (gram, 1000).';
+  }
+  return {
+    saleStyle,
+    allowsFraction: d.allowsFraction,
+    smallUnit,
+    smallPer: per ? Number(per) : null,
+    amounts,
   };
 }
 
@@ -63,7 +118,7 @@ export function OptionDialog({
   onSaved: (message: string) => void;
 }) {
   const isCategory = kind === 'CATEGORY';
-  const noun = isCategory ? 'category' : 'unit';
+  const noun = KIND_NOUN[kind];
   const [value, setValue] = useState('');
   const [draft, setDraft] = useState<LabelDraft>(option ? toDraft(option) : EMPTY_LABELS);
   const [saving, setSaving] = useState(false);
@@ -81,14 +136,24 @@ export function OptionDialog({
       setError('Sort order must be a number');
       return;
     }
+    const loose = looseOf(kind, draft);
+    if (typeof loose === 'string') {
+      setError(loose);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
       if (option) {
-        await catalogOptionsApi.update(option.id, toPayload(draft));
+        await catalogOptionsApi.update(option.id, { ...toPayload(draft), ...loose });
         onSaved(`"${option.value}" updated.`);
       } else {
-        await catalogOptionsApi.create({ kind, value: newValue, ...toPayload(draft) });
+        await catalogOptionsApi.create({
+          kind,
+          value: newValue,
+          ...toPayload(draft),
+          ...loose,
+        });
         onSaved(`"${newValue}" added.`);
       }
     } catch (err) {
@@ -144,7 +209,7 @@ export function OptionDialog({
               label="Value *"
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder={isCategory ? 'Biscuits' : 'packet'}
+              placeholder={isCategory ? 'Biscuits' : kind === 'PACK' ? 'bag' : 'packet'}
               className="font-mono"
             />
           )}
@@ -171,6 +236,66 @@ export function OptionDialog({
           hint="Lower numbers appear higher in the picker."
           onChange={(e) => patch({ sortOrder: e.target.value })}
         />
+        <div className="sm:col-span-2 border-t border-line pt-4">
+          <p className="text-sm font-semibold text-ink">Loose goods (khula maal)</p>
+          <p className="text-xs text-muted">
+            {kind === 'CATEGORY'
+              ? 'Pre-picks the first question on the app item form. The shop can change it.'
+              : kind === 'PACK'
+                ? 'A pack the shop buys in. The app suggests these sizes; the shop can type its own.'
+                : 'How this unit sells. Every phone reads it on its next load, no release needed.'}
+          </p>
+        </div>
+        <Select<SaleStyle | ''>
+          label={isCategory ? 'Usually sold' : 'Sold by'}
+          value={draft.saleStyle}
+          options={SALE_STYLE_OPTIONS}
+          onChange={(saleStyle) => patch({ saleStyle })}
+        />
+        {kind === 'UNIT' ? (
+          <div className="flex items-end pb-2">
+            <Switch
+              label="Sells in parts (tol / naap)"
+              hint="On for kg and litre: 0.78 kg can be sold. Off means whole numbers only."
+              checked={draft.allowsFraction}
+              onChange={(allowsFraction) => patch({ allowsFraction })}
+            />
+          </div>
+        ) : null}
+        {kind === 'UNIT' ? (
+          <>
+            <Input
+              label="Small unit"
+              value={draft.smallUnit}
+              placeholder="gram"
+              hint="A unit value from this list. The app shows 49 kg 220 g."
+              className="font-mono"
+              onChange={(e) => patch({ smallUnit: e.target.value })}
+            />
+            <Input
+              label="Small units in one"
+              value={draft.smallPer}
+              inputMode="numeric"
+              placeholder="1000"
+              onChange={(e) => patch({ smallPer: e.target.value })}
+            />
+          </>
+        ) : null}
+        {kind !== 'CATEGORY' ? (
+          <div className="sm:col-span-2">
+            <Input
+              label={kind === 'PACK' ? 'Usual sizes' : 'Sale-sheet chips'}
+              value={draft.amounts}
+              placeholder={kind === 'PACK' ? '25, 50' : '0.25, 0.5, 1, 5'}
+              hint={
+                kind === 'PACK'
+                  ? 'In the item unit (kg, litre, piece). Up to 6.'
+                  : "In this unit. Shown until a shop's own most-sold amounts take over. Up to 6."
+              }
+              onChange={(e) => patch({ amounts: e.target.value })}
+            />
+          </div>
+        ) : null}
         {/* Enter in a field submits, as it would in any form. */}
         <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
       </form>

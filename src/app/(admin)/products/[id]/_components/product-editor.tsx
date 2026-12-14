@@ -22,6 +22,7 @@ import {
   diffForm,
   formOf,
   matchCategory,
+  pairValid,
   shelfLifeValid,
   type Form,
 } from './form';
@@ -50,6 +51,7 @@ export function ProductEditor({ id }: { id: string }) {
   const [catalog, setCatalog] = useState<{
     categories: CatalogOption[];
     units: CatalogOption[];
+    packs: CatalogOption[];
   } | null>(null);
   const [optionsError, setOptionsError] = useState<string | null>(null);
 
@@ -103,9 +105,13 @@ export function ProductEditor({ id }: { id: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([catalogOptionsApi.list('CATEGORY'), catalogOptionsApi.list('UNIT')])
-      .then(([categories, units]) => {
-        if (!cancelled) setCatalog({ categories, units });
+    Promise.all([
+      catalogOptionsApi.list('CATEGORY'),
+      catalogOptionsApi.list('UNIT'),
+      catalogOptionsApi.list('PACK'),
+    ])
+      .then(([categories, units, packs]) => {
+        if (!cancelled) setCatalog({ categories, units, packs });
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -140,6 +146,16 @@ export function ProductEditor({ id }: { id: string }) {
       toast.error(`Shelf life must be between 1 and ${SHELF_LIFE_MAX} days`);
       return;
     }
+    const sizeProblem = !pairValid(form.contentQty, form.contentUnit)
+      ? 'One piece holds: give both the number and its unit'
+      : !pairValid(form.defaultPackQty, form.defaultPackName)
+        ? 'Default pack: give both the pack and how much it holds'
+        : null;
+    if (sizeProblem) {
+      setError(sizeProblem);
+      toast.error(sizeProblem);
+      return;
+    }
     setError(null);
     setConfirmSave(true);
   };
@@ -152,8 +168,14 @@ export function ProductEditor({ id }: { id: string }) {
         name: form.name.trim(),
         category: form.category.trim(),
         unit: form.unit.trim(),
-        // Null, not undefined: omitting it would leave a cleared field on the server.
-        packSize: form.packSize.trim() || null,
+        // The pair wins when filled (the API writes the text from it); otherwise the old
+        // text goes, and the API parses "100 g" into the pair itself. Null, not undefined:
+        // omitting it would leave a cleared field on the server.
+        ...(form.contentQty.trim()
+          ? { contentQty: Number(form.contentQty), contentUnit: form.contentUnit }
+          : { packSize: form.packSize.trim() || null }),
+        defaultPackName: form.defaultPackName || null,
+        defaultPackQty: form.defaultPackName ? Number(form.defaultPackQty) : null,
         defaultShelfLifeDays: form.shelfLifeDays.trim() ? Number(form.shelfLifeDays) : null,
         barcodes: form.barcodes,
         openFoodFactsData: form.offData,
@@ -372,6 +394,7 @@ export function ProductEditor({ id }: { id: string }) {
               <StockedByCard
                 productId={product.id}
                 stockedBy={stockedBy}
+                units={catalog?.units ?? []}
                 productPhotoCount={product.imageUrls.length}
                 onPhotoCopied={(updated) =>
                   setProduct((prev) => (prev ? { ...prev, ...updated } : updated))
@@ -383,7 +406,7 @@ export function ProductEditor({ id }: { id: string }) {
             <Card title="Before you create">
               <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-muted">
                 <li>Scan a barcode, then use Fill details to prefill from Open*Facts.</li>
-                <li>Category and unit are picked from Categories &amp; Units.</li>
+                <li>Category and unit are picked from Categories, Units &amp; Packs.</li>
                 <li>Photos can be added once the product is saved.</li>
               </ul>
             </Card>

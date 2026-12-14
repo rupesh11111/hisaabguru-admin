@@ -1,9 +1,16 @@
 'use client';
 
-import { Card, Input } from '@/components/ui';
+import { Card, Input, Select } from '@/components/ui';
 import type { CatalogOption } from '@/lib/types';
 
-import { PACK_SIZE_MAX, SHELF_LIFE_MAX, shelfLifeValid, type Form } from './form';
+import {
+  PACK_SIZE_MAX,
+  SHELF_LIFE_MAX,
+  pairValid,
+  quantityValid,
+  shelfLifeValid,
+  type Form,
+} from './form';
 
 export function DetailsCard({
   form,
@@ -14,7 +21,11 @@ export function DetailsCard({
   form: Form;
   baseline: Form;
   /** Null while loading or after a failed load. */
-  catalog: { categories: CatalogOption[]; units: CatalogOption[] } | null;
+  catalog: {
+    categories: CatalogOption[];
+    units: CatalogOption[];
+    packs: CatalogOption[];
+  } | null;
   onChange: (next: Partial<Form>) => void;
 }) {
   return (
@@ -44,14 +55,34 @@ export function DetailsCard({
           options={catalog?.units ?? null}
           onChange={(unit) => onChange({ unit })}
         />
-        <Input
-          label="Pack size"
-          value={form.packSize}
-          onChange={(e) => onChange({ packSize: e.target.value })}
-          placeholder="100 g"
-          maxLength={PACK_SIZE_MAX}
-          hint="How much is in one pack. Unit says how the item is counted."
-        />
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <Input
+            label="One piece holds"
+            inputMode="decimal"
+            value={form.contentQty}
+            onChange={(e) => onChange({ contentQty: e.target.value.replace(/[^0-9.]/g, '') })}
+            placeholder="300"
+            error={
+              pairValid(form.contentQty, form.contentUnit) ? undefined : 'A number and its unit'
+            }
+            hint="Optional. What one piece contains (300 ml). Unit above says how it is counted."
+          />
+          <Select<string>
+            label="Unit"
+            value={form.contentUnit}
+            options={[{ value: '', label: '—' }, ...contentUnitsOf(catalog?.units ?? [])]}
+            onChange={(contentUnit) => onChange({ contentUnit })}
+          />
+        </div>
+        {form.contentQty.trim() === '' && (form.packSize || baseline.packSize) ? (
+          <Input
+            label="Pack size (old text)"
+            value={form.packSize}
+            onChange={(e) => onChange({ packSize: e.target.value })}
+            maxLength={PACK_SIZE_MAX}
+            hint="Free text from before. Fill the number and unit instead; the API writes this from them."
+          />
+        ) : null}
         <Input
           label="Shelf life (days)"
           inputMode="numeric"
@@ -62,8 +93,68 @@ export function DetailsCard({
           hint="Optional. Suggests the expiry date to shops when they buy this item; each shop can change it."
         />
       </div>
+
+      <div className="mt-6 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <p className="text-sm font-semibold text-ink">Loose goods (khula maal)</p>
+          <p className="text-xs text-muted">
+            A shop that adds this product starts with this pack (Bori 50 kg). Only new shops get
+            it; shops already stocking it keep their own.
+          </p>
+        </div>
+        <Select<string>
+          label="Bought in"
+          value={form.defaultPackName}
+          options={[
+            { value: '', label: '— loose only —' },
+            ...packOptions(catalog?.packs ?? [], form.defaultPackName),
+          ]}
+          onChange={(defaultPackName) =>
+            onChange(defaultPackName ? { defaultPackName } : { defaultPackName, defaultPackQty: '' })
+          }
+        />
+        <Input
+          label={`One pack holds (${form.unit || 'unit'})`}
+          inputMode="decimal"
+          value={form.defaultPackQty}
+          disabled={!form.defaultPackName}
+          onChange={(e) => onChange({ defaultPackQty: e.target.value.replace(/[^0-9.]/g, '') })}
+          placeholder={suggestedSize(catalog?.packs ?? [], form.defaultPackName)}
+          error={
+            !quantityValid(form.defaultPackQty)
+              ? 'A positive number, up to 3 places'
+              : form.defaultPackName && !form.defaultPackQty.trim()
+                ? 'How much one pack holds'
+                : undefined
+          }
+        />
+      </div>
     </Card>
   );
+}
+
+/**
+ * Units a piece's content is written in: those that sell in parts and their small parts
+ * (kg, gram, litre, ml). Data-driven, so a unit an admin adds shows up here too.
+ */
+function contentUnitsOf(units: CatalogOption[]) {
+  const small = new Set(units.map((u) => u.smallUnit).filter(Boolean));
+  return units
+    .filter((u) => u.allowsFraction || small.has(u.value))
+    .map((u) => ({ value: u.value, label: u.value }));
+}
+
+/** The PACK list, plus a stored name no longer in it so the select can still show it. */
+function packOptions(packs: CatalogOption[], current: string) {
+  const options = packs.map((p) => ({ value: p.value, label: p.labelHinglish }));
+  return current && !packs.some((p) => p.value === current)
+    ? [{ value: current, label: `${current} (old)` }, ...options]
+    : options;
+}
+
+function suggestedSize(packs: CatalogOption[], name: string): string {
+  const sizes = packs.find((p) => p.value === name)?.amounts ?? [];
+  return sizes.length ? `e.g. ${sizes.join(' or ')}` : '';
 }
 
 /**

@@ -98,6 +98,12 @@ export type ProductListItem = {
 export type ProductDetail = ProductListItem & {
   /** Absent from an older API. */
   defaultShelfLifeDays?: number | null;
+  /** "Ek piece me kitna" (300, ml). The API writes `packSize` from it. Absent from an older API. */
+  contentQty?: number | null;
+  contentUnit?: string | null;
+  /** What a shop adopting this product starts with as its pack (Bori, 50). Never propagated. */
+  defaultPackName?: string | null;
+  defaultPackQty?: number | null;
   mergedInto: { id: string; name: string } | null;
   /** Every photo, first shown first; `imageUrl` is the first of these. */
   imageUrls: string[];
@@ -151,8 +157,14 @@ export type UpsertProductInput = {
   name: string;
   category: string;
   unit: string;
-  /** Omit to leave it as it is; `null` clears it. */
+  /** Omit to leave it as it is; `null` clears it. Parsed into the pair below by the API. */
   packSize?: string | null;
+  /** Wins over `packSize` when given. */
+  contentQty?: number | null;
+  contentUnit?: string | null;
+  /** Both or neither; `null` clears. */
+  defaultPackName?: string | null;
+  defaultPackQty?: number | null;
   /** Suggested shelf life for shops, in days. Omit to leave it; `null` clears it. */
   defaultShelfLifeDays?: number | null;
   barcodes?: string[];
@@ -249,7 +261,10 @@ export type BulkImportResult = {
 
 // ----- Catalog options -----
 
-export type CatalogOptionKind = 'CATEGORY' | 'UNIT';
+export type CatalogOptionKind = 'CATEGORY' | 'UNIT' | 'PACK';
+
+/** Tol (weight), naap (volume) or gin (count). */
+export type SaleStyle = 'WEIGHT' | 'VOLUME' | 'COUNT';
 
 export type CatalogOption = {
   id: string;
@@ -263,8 +278,25 @@ export type CatalogOption = {
   isSystem: boolean;
   /** Added by a barcode lookup with English labels only; cleared once its labels are edited. */
   autoAdded: boolean;
+  /** A unit's kind; for a category or pack, the hint that pre-picks the app's first question. */
+  saleStyle: SaleStyle | null;
+  /** Unit only: may an item of it hold part of one (0.78 kg)? */
+  allowsFraction: boolean;
+  /** Unit only: its small part and how many make one (kg → gram × 1000). */
+  smallUnit: string | null;
+  smallPer: number | null;
+  /** Unit: sale-sheet chips. Pack: usual sizes. */
+  amounts: number[];
   archivedAt: string | null;
   usage: { inventory: number; products: number };
+};
+
+export type LooseOptionFields = {
+  saleStyle?: SaleStyle | null;
+  allowsFraction?: boolean;
+  smallUnit?: string | null;
+  smallPer?: number | null;
+  amounts?: number[];
 };
 
 export type CreateCatalogOptionInput = {
@@ -274,7 +306,7 @@ export type CreateCatalogOptionInput = {
   labelHindi: string;
   labelEnglish: string;
   sortOrder?: number;
-};
+} & LooseOptionFields;
 
 export type UpdateCatalogOptionInput = Partial<
   Omit<CreateCatalogOptionInput, 'kind' | 'value'>

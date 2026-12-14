@@ -158,3 +158,87 @@ export function Checkbox({
     />
   );
 }
+
+/** A labelled native select, styled like `Input`. */
+export function Select<T extends string>({
+  label,
+  hint,
+  value,
+  options,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  hint?: string;
+  value: T;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-sm font-semibold text-ink">{label}</span>
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value as T)}
+        className={cn(FIELD, 'h-[38px] border-line py-0 disabled:opacity-50')}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      {hint ? <span className="text-xs text-muted">{hint}</span> : null}
+    </label>
+  );
+}
+
+/** An on/off switch with its label and an optional line under it. */
+export function Switch({
+  label,
+  hint,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label
+      className={cn(
+        'flex cursor-pointer items-start gap-3',
+        disabled && 'cursor-not-allowed opacity-50',
+      )}>
+      <input
+        type="checkbox"
+        role="switch"
+        className="peer sr-only"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span
+        aria-hidden
+        className={cn(
+          'relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand/30',
+          checked ? 'bg-brand' : 'bg-line',
+        )}>
+        <span
+          className={cn(
+            'absolute top-0.5 size-4 rounded-full bg-surface shadow transition-all',
+            checked ? 'left-[18px]' : 'left-0.5',
+          )}
+        />
+      </span>
+      <span className="flex flex-col gap-0.5">
+        <span className="text-sm font-semibold text-ink">{label}</span>
+        {hint ? <span className="text-xs text-muted">{hint}</span> : null}
+      </span>
+    </label>
+  );
+}

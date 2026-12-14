@@ -7,7 +7,8 @@ import { useState, type ReactNode } from 'react';
 import { Badge, Button, Card, EmptyState, useToast } from '@/components/ui';
 import { adminApi } from '@/lib/api';
 import { fmtDateTime, fmtRelative } from '@/lib/format';
-import type { ProductCorrection, ProductDetail } from '@/lib/types';
+import { fmtQty } from '@/lib/quantity';
+import type { CatalogOption, ProductCorrection, ProductDetail } from '@/lib/types';
 
 import { SOURCE_LABEL, productStatus } from './form';
 
@@ -115,9 +116,12 @@ export function StockedByCard({
   stockedBy,
   productPhotoCount,
   onPhotoCopied,
+  units,
 }: {
   productId: string;
   stockedBy: ProductDetail['stockedBy'];
+  /** The unit list, to read a loose stock as "49 kg 220 gram". */
+  units: CatalogOption[];
   productPhotoCount: number;
   onPhotoCopied: (updated: ProductDetail) => void;
 }) {
@@ -195,7 +199,9 @@ export function StockedByCard({
                   ) : null}
                 </span>
                 <span className="tnum shrink-0 text-right text-sm text-muted">
-                  <span className="font-semibold text-ink">{s.stockQuantity}</span>
+                  <span className="font-semibold text-ink">
+                    {fmtQty(s.stockQuantity, s.unit, units)}
+                  </span>
                   <span className="block text-[11px]">in stock</span>
                 </span>
               </li>

@@ -12,7 +12,14 @@ export type Form = {
   name: string;
   category: string;
   unit: string;
+  /** Old free text, used only while the pair below is blank. */
   packSize: string;
+  /** "Ek piece me kitna": a number as typed and a unit value. */
+  contentQty: string;
+  contentUnit: string;
+  /** The pack a shop adopting this product starts with: a PACK value and its size. */
+  defaultPackName: string;
+  defaultPackQty: string;
   /** Whole days, blank for none. Only a suggestion: each shop can change its own. */
   shelfLifeDays: string;
   barcodes: string[];
@@ -36,10 +43,24 @@ export const EMPTY_FORM: Form = {
   category: '',
   unit: 'piece',
   packSize: '',
+  contentQty: '',
+  contentUnit: '',
+  defaultPackName: '',
+  defaultPackQty: '',
   shelfLifeDays: '',
   barcodes: [],
   offData: null,
 };
+
+/** Blank, or a positive number with at most three places (0.5, 300). */
+export function quantityValid(text: string): boolean {
+  const t = text.trim();
+  return t === '' || (/^\d{1,6}(\.\d{1,3})?$/.test(t) && Number(t) > 0);
+}
+
+/** A number and a unit go together; one without the other is not a size. */
+export const pairValid = (qty: string, unit: string) =>
+  quantityValid(qty) && (qty.trim() === '') === (unit.trim() === '');
 
 export function formOf(p: ProductDetail): Form {
   return {
@@ -47,6 +68,10 @@ export function formOf(p: ProductDetail): Form {
     category: p.category,
     unit: p.unit,
     packSize: p.packSize ?? '',
+    contentQty: p.contentQty == null ? '' : String(p.contentQty),
+    contentUnit: p.contentUnit ?? '',
+    defaultPackName: p.defaultPackName ?? '',
+    defaultPackQty: p.defaultPackQty == null ? '' : String(p.defaultPackQty),
     shelfLifeDays: p.defaultShelfLifeDays ? String(p.defaultShelfLifeDays) : '',
     barcodes: p.barcodes,
     offData: p.openFoodFactsData,
@@ -76,6 +101,15 @@ export function diffForm(form: Form, baseline: Form): string[] {
   if (form.unit !== baseline.unit) out.push(`Unit: "${baseline.unit}" → "${form.unit}"`);
   if (form.packSize !== baseline.packSize) {
     out.push(`Pack size: "${baseline.packSize}" → "${form.packSize}"`);
+  }
+  const content = (f: Form) => (f.contentQty ? `${f.contentQty} ${f.contentUnit}` : 'none');
+  if (content(form) !== content(baseline)) {
+    out.push(`One piece holds: ${content(baseline)} → ${content(form)}`);
+  }
+  const pack = (f: Form) =>
+    f.defaultPackName ? `${f.defaultPackName} ${f.defaultPackQty} ${f.unit}` : 'none';
+  if (pack(form) !== pack(baseline)) {
+    out.push(`Default pack for new shops: ${pack(baseline)} → ${pack(form)}`);
   }
   if (form.shelfLifeDays !== baseline.shelfLifeDays) {
     out.push(`Shelf life: "${baseline.shelfLifeDays || 'none'}" → "${form.shelfLifeDays || 'none'}" days`);

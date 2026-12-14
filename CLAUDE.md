@@ -77,6 +77,11 @@ Category and unit are picked from `catalogOptionsApi`, but older rows hold free 
 list does not contain. The product form must keep showing such a value as an old value,
 or the select displays the first option while the form still holds the text.
 
+Quantities can be decimal (0.78 kg) since loose goods. Show a stock through `lib/quantity.ts`
+`fmtQty`, which reads the small unit from the unit list, never as a raw number. "One piece
+holds" is `contentQty` + `contentUnit`; the API writes `packSize` from them, so the form sends
+the old `packSize` text only while the pair is blank.
+
 Bulk import must never send a row with a blank name: `items` is validated as a whole, so
 one such row is a 400 for the batch and the per-row reporting never runs.
 

@@ -23,9 +23,10 @@ import { useUrlState } from '@/lib/use-url-state';
 
 import { optionColumns, type OptionAction } from './option-columns';
 import { OptionDialog } from './option-dialog';
+import { KIND_NOUN, KIND_PLURAL } from './option-kinds';
 
 const DEFAULT_VIEW = { tab: 'CATEGORY' as string, show: 'active' };
-const TABS = ['CATEGORY', 'UNIT'] as const;
+const TABS = ['CATEGORY', 'UNIT', 'PACK'] as const;
 const SHOW = ['active', 'all'] as const;
 
 type Lists = Record<CatalogOptionKind, CatalogOption[]>;
@@ -38,7 +39,6 @@ export function OptionsView() {
   const [view, setView] = useUrlState(DEFAULT_VIEW, { tab: TABS, show: SHOW });
   const kind = view.tab as CatalogOptionKind;
   const showArchived = view.show === 'all';
-  const isCategory = kind === 'CATEGORY';
   const [search, setSearch] = useState('');
 
   // Both lists load together so both tabs can show a count.
@@ -50,11 +50,12 @@ export function OptionsView() {
   } = useFetch<Lists>(
     `options:${showArchived}`,
     async () => {
-      const [CATEGORY, UNIT] = await Promise.all([
+      const [CATEGORY, UNIT, PACK] = await Promise.all([
         catalogOptionsApi.list('CATEGORY', showArchived),
         catalogOptionsApi.list('UNIT', showArchived),
+        catalogOptionsApi.list('PACK', showArchived),
       ]);
-      return { CATEGORY, UNIT };
+      return { CATEGORY, UNIT, PACK };
     },
     'Could not load options',
   );
@@ -109,14 +110,14 @@ export function OptionsView() {
         v.toLowerCase().includes(term),
       ),
   );
-  const noun = isCategory ? 'category' : 'unit';
-  const plural = isCategory ? 'categories' : 'units';
+  const noun = KIND_NOUN[kind];
+  const plural = KIND_PLURAL[kind];
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Categories & Units"
-        description="Product forms pick from these lists. Archiving an option only removes it from the picker; items keep their value."
+        title="Categories, Units & Packs"
+        description="Product forms and the app's loose-goods screens pick from these lists. Archiving an option only removes it from the picker; items keep their value."
         actions={
           <Button onClick={() => setEditing({ option: null })}>
             <Plus />
@@ -138,6 +139,7 @@ export function OptionsView() {
             items={[
               { value: 'CATEGORY', label: 'Categories', count: lists ? lists.CATEGORY.length : null },
               { value: 'UNIT', label: 'Units', count: lists ? lists.UNIT.length : null },
+              { value: 'PACK', label: 'Packs', count: lists ? lists.PACK.length : null },
             ]}
           />
         </div>
@@ -204,7 +206,7 @@ export function OptionsView() {
 
       <ConfirmDialog
         open={archiveTarget !== null}
-        title={`Archive this ${archiveTarget?.kind === 'UNIT' ? 'unit' : 'category'}?`}
+        title={`Archive this ${archiveTarget ? KIND_NOUN[archiveTarget.kind] : ''}?`}
         message={`"${archiveTarget?.value ?? ''}" will only be removed from the picker. Existing items keep their value — ${archiveTarget?.usage.inventory ?? 0} inventory rows and ${archiveTarget?.usage.products ?? 0} products are not affected.`}
         confirmLabel="Archive"
         loading={archiving}

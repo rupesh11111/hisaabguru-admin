@@ -8,7 +8,7 @@ export { Button } from './button';
 export { Card, EmptyState, PageHeader, StatTile } from './card';
 export { cn } from './cn';
 export { ConfirmDialog, ErrorNote, ToastProvider, useToast } from './feedback';
-export { Checkbox, Input, SearchInput, Textarea } from './input';
+export { Checkbox, Input, SearchInput, Select, Switch, Textarea } from './input';
 export { DropdownMenu, FilterSelect, type MenuItem } from './menu';
 export { Pagination } from './pagination';
 export { PhotoViewer } from './photo-viewer';
