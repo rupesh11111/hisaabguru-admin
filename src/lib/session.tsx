@@ -43,6 +43,14 @@ export function hasAdminAccess(user: CurrentUser): boolean {
   );
 }
 
+/**
+ * Holds `*`. Some API actions (a plan's price, cross-account invoices) are refused to
+ * everyone else even with the page's own permission, so their controls read this.
+ */
+export function isSuperAdmin(user: CurrentUser | null | undefined): boolean {
+  return Boolean(user?.permissions.includes('*'));
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [state, setState] = useState<SessionState>({ status: 'loading' });

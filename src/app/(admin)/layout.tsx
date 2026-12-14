@@ -8,7 +8,7 @@ import { Sidebar } from '@/components/shell/sidebar';
 import { Topbar } from '@/components/shell/topbar';
 import { Button, cn, Spinner, ToastProvider } from '@/components/ui';
 import { usePendingProductCount } from '@/lib/catalog-events';
-import { hasAdminAccess, useSession } from '@/lib/session';
+import { hasAdminAccess, isSuperAdmin, useSession } from '@/lib/session';
 
 const COLLAPSE_KEY = 'hg-admin:sidebar-collapsed';
 const COLLAPSE_EVENT = 'hg-admin:sidebar';
@@ -87,7 +87,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const sections = NAV.map((s) => ({
     ...s,
-    items: s.items.filter((i) => !i.superAdminOnly || user.permissions.includes('*')),
+    items: s.items.filter((i) => !i.superAdminOnly || isSuperAdmin(user)),
   })).filter((s) => s.items.length > 0);
   const badgeFor = (href: string) =>
     href === '/products' && pendingProducts ? pendingProducts : null;

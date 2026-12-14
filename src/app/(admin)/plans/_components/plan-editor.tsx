@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 
 import { Badge, Button, Card, ConfirmDialog, Input, useToast } from '@/components/ui';
 import { plansApi } from '@/lib/api';
+import { isSuperAdmin, useSession } from '@/lib/session';
 import type { SubscriptionPlan } from '@/lib/types';
 
 const nf = new Intl.NumberFormat('en-IN');
@@ -57,6 +58,9 @@ export function PlanEditor({
   onSaved: () => void;
 }) {
   const toast = useToast();
+  const { state } = useSession();
+  // The API refuses a price change to anyone without `*`, whatever else they hold.
+  const canPrice = state.status === 'authenticated' && isSuperAdmin(state.user);
   const [draft, setDraft] = useState<Draft>(() => toDraft(plan));
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -74,6 +78,9 @@ export function PlanEditor({
     priceMonthly: priceError(draft.priceMonthly),
     priceYearly: priceError(draft.priceYearly),
   };
+  const priceHint = canPrice
+    ? "Leave blank for 'Custom / contact us'."
+    : '🔒 Only Super Admin can change the price.';
   const valid = Object.values(errors).every((e) => !e);
   const original = toDraft(plan);
   const dirty = (Object.keys(draft) as Array<keyof Draft>).some((k) => draft[k] !== original[k]);
@@ -83,6 +90,10 @@ export function PlanEditor({
     try {
       // Blank price means "contact us" pricing, which the API models as null.
       const toMinor = (v: string) => (v.trim() === '' ? null : Math.round(Number(v) * 100));
+      // A price goes up only when it changed: an unchanged one is not ours to resend,
+      // and the API refuses any price change without `*`.
+      const price = (key: 'priceMonthly' | 'priceYearly') =>
+        draft[key] === original[key] ? undefined : toMinor(draft[key]);
       await plansApi.update(plan.id, {
         label: draft.label.trim(),
         description: draft.description.trim() || undefined,
@@ -91,8 +102,8 @@ export function PlanEditor({
         maxItemsPerShop: Number(draft.maxItemsPerShop),
         maxBillsPerMonth: Number(draft.maxBillsPerMonth),
         maxEmployeesPerShop: Number(draft.maxEmployeesPerShop),
-        priceMonthly: toMinor(draft.priceMonthly),
-        priceYearly: toMinor(draft.priceYearly),
+        priceMonthly: price('priceMonthly'),
+        priceYearly: price('priceYearly'),
       });
       toast.success(`"${draft.label.trim()}" saved.`);
       setConfirming(false);
@@ -155,7 +166,8 @@ export function PlanEditor({
           value={draft.priceMonthly}
           inputMode="decimal"
           error={errors.priceMonthly}
-          hint="Leave blank for 'Custom / contact us'."
+          hint={priceHint}
+          disabled={!canPrice}
           onChange={set('priceMonthly')}
         />
         <Input
@@ -163,7 +175,8 @@ export function PlanEditor({
           value={draft.priceYearly}
           inputMode="decimal"
           error={errors.priceYearly}
-          hint="Leave blank for 'Custom / contact us'."
+          hint={priceHint}
+          disabled={!canPrice}
           onChange={set('priceYearly')}
         />
       </Section>

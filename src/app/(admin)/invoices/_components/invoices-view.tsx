@@ -19,7 +19,7 @@ import {
 } from '@/components/ui';
 import { invoicesApi, type InvoiceSummary } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
-import { useSession } from '@/lib/session';
+import { isSuperAdmin, useSession } from '@/lib/session';
 import { useFetch } from '@/lib/use-fetch';
 import { useUrlSearch } from '@/lib/use-url-search';
 
@@ -32,7 +32,7 @@ const rupees = (paise: number) =>
 export function InvoicesView() {
   const toast = useToast();
   const { state } = useSession();
-  const isSuper = state.status === 'authenticated' && state.user.permissions.includes('*');
+  const isSuper = state.status === 'authenticated' && isSuperAdmin(state.user);
 
   const profile = useFetch('billing-profile', () => invoicesApi.profile(), 'Could not load');
 
