@@ -56,6 +56,10 @@ List pages use `DataTable` and keep tab/search/filters/sort/page in the URL thro
 `lib/use-fetch.ts` (load + reload, old data kept while refreshing) and
 `lib/use-url-search.ts` (debounced search box bound to a URL value) already do this.
 
+Platform money is integer paise from the API, INR only: show it only through `lib/money.ts`
+`inr()` and read typed rupees only through `parseRupees()` (no `/100`, `Number()` or `currency`).
+`lib/api.ts` folds the API's `…Paise` field aliases into the old names, so pages see one name.
+
 Error wording lives in `lib/api-errors.ts` alone: `request()` builds every `ApiError`
 message there as lines (headline, server's words, what to check, `Request: METHOD path ·
 HTTP n`), and `ErrorNote`/toasts render line 1 bold and the rest as detail. Pages just

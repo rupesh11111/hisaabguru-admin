@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { Badge, Button, Card, ConfirmDialog, Input, useToast } from '@/components/ui';
 import { autopayApi, subscriptionsApi, type UserAutopay } from '@/lib/api';
+import { inr } from '@/lib/money';
 import type { SubscriptionPlan, SubscriptionStatus, UserSubscription } from '@/lib/types';
 
 import { endOfTodayPlusDays, toLocalInputValue } from '../_lib/datetime';
@@ -109,8 +110,8 @@ export function SubscriptionCard({
               <span className="mr-2 inline-flex align-middle">
                 <Badge dot label={`Autopay ${autopay.status}`} tone="accent" />
               </span>
-              {autopay.planLabel}, {autopay.period === 'YEARLY' ? 'yearly' : 'monthly'}, Rs{' '}
-              <span className="tnum">{(autopay.amount / 100).toLocaleString('en-IN')}</span>
+              {autopay.planLabel}, {autopay.period === 'YEARLY' ? 'yearly' : 'monthly'},{' '}
+              <span className="tnum">{inr(autopay.amount)}</span>
               {autopay.nextChargeAt
                 ? `, next debit ${new Date(autopay.nextChargeAt).toLocaleDateString('en-IN')}`
                 : ''}

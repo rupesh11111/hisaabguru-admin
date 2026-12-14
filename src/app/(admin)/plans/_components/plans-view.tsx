@@ -11,6 +11,7 @@ import {
   EmptyState,
   ErrorNote,
   FilterSelect,
+  Notice,
   PageHeader,
   SearchInput,
   Skeleton,
@@ -56,6 +57,8 @@ export function PlansView() {
 
   const [archiving, setArchiving] = useState<SubscriptionPlan | null>(null);
   const [acting, setActing] = useState(false);
+  // Shown on the list after a price change left autopay customers on their old price.
+  const [notice, setNotice] = useState<string | null>(null);
 
   const counts = useMemo(() => {
     const archived = plans.filter((p) => p.archivedAt).length;
@@ -141,7 +144,8 @@ export function PlansView() {
             key={`${plan.id}:${plan.updatedAt}`}
             plan={plan}
             onClose={close}
-            onSaved={() => {
+            onSaved={(n) => {
+              setNotice(n);
               reload();
               close();
             }}
@@ -195,6 +199,7 @@ export function PlansView() {
       />
 
       {error ? <ErrorNote message={error} /> : null}
+      {notice ? <Notice message={notice} onDismiss={() => setNotice(null)} /> : null}
 
       <Card flush className="overflow-hidden">
         <div className="px-5 pt-3">

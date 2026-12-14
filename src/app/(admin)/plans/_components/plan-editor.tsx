@@ -4,7 +4,8 @@ import { Save, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { Badge, Button, Card, ConfirmDialog, Input, useToast } from '@/components/ui';
-import { plansApi } from '@/lib/api';
+import { plansApi, type GrandfatheredMandates } from '@/lib/api';
+import { paiseToInput, parseRupees } from '@/lib/money';
 import { isSuperAdmin, useSession } from '@/lib/session';
 import type { SubscriptionPlan } from '@/lib/types';
 
@@ -31,18 +32,39 @@ function toDraft(p: SubscriptionPlan): Draft {
     maxItemsPerShop: String(p.maxItemsPerShop),
     maxBillsPerMonth: String(p.maxBillsPerMonth),
     maxEmployeesPerShop: String(p.maxEmployeesPerShop),
-    priceMonthly: p.priceMonthly === null ? '' : String(p.priceMonthly / 100),
-    priceYearly: p.priceYearly === null ? '' : String(p.priceYearly / 100),
+    priceMonthly: p.priceMonthly === null ? '' : paiseToInput(p.priceMonthly),
+    priceYearly: p.priceYearly === null ? '' : paiseToInput(p.priceYearly),
   };
 }
 
 const INT = /^\d+$/;
-const PRICE = /^\d+(\.\d{1,2})?$/;
 
 const intError = (v: string) => (INT.test(v.trim()) ? undefined : 'Whole number, 0 or more.');
 // Blank is valid: it means "contact us" pricing.
 const priceError = (v: string) =>
-  v.trim() === '' || PRICE.test(v.trim()) ? undefined : 'Amount in rupees, e.g. 199 or 199.50.';
+  v.trim() === '' || parseRupees(v).ok ? undefined : 'Amount in rupees, e.g. 199 or 199.50.';
+
+/** Blank is "contact us" pricing, which the API models as null; otherwise paise. */
+function toPaise(v: string): number | null {
+  if (v.trim() === '') return null;
+  const parsed = parseRupees(v);
+  // Unreachable: save is disabled while priceError reports this field.
+  if (!parsed.ok) throw new Error('Invalid price');
+  return parsed.paise;
+}
+
+const plural = (n: number) => `${nf.format(n)} autopay customer${n === 1 ? '' : 's'}`;
+
+/** The API keeps running autopay mandates on their old price after a price change. */
+function grandfatherNotice(g: GrandfatheredMandates | undefined): string | null {
+  if (!g || (g.monthly <= 0 && g.yearly <= 0)) return null;
+  const parts = [
+    g.monthly > 0 ? `${plural(g.monthly)} on monthly` : null,
+    g.yearly > 0 ? `${plural(g.yearly)} on yearly` : null,
+  ].filter(Boolean);
+  const total = Math.max(g.monthly, 0) + Math.max(g.yearly, 0);
+  return `${plural(total)} stay on their old price; new buyers pay the new price.\n${parts.join(', ')}. Their running Autopay keeps charging what they signed up for.`;
+}
 
 /**
  * Edits one plan. Changes reach clients through `/auth/me` (see "Plans are served, never
@@ -55,7 +77,8 @@ export function PlanEditor({
 }: {
   plan: SubscriptionPlan;
   onClose: () => void;
-  onSaved: () => void;
+  /** `notice` is set when the save left autopay customers on their old price. */
+  onSaved: (notice: string | null) => void;
 }) {
   const toast = useToast();
   const { state } = useSession();
@@ -88,13 +111,11 @@ export function PlanEditor({
   const save = async () => {
     setSaving(true);
     try {
-      // Blank price means "contact us" pricing, which the API models as null.
-      const toMinor = (v: string) => (v.trim() === '' ? null : Math.round(Number(v) * 100));
       // A price goes up only when it changed: an unchanged one is not ours to resend,
       // and the API refuses any price change without `*`.
       const price = (key: 'priceMonthly' | 'priceYearly') =>
-        draft[key] === original[key] ? undefined : toMinor(draft[key]);
-      await plansApi.update(plan.id, {
+        draft[key] === original[key] ? undefined : toPaise(draft[key]);
+      const saved = await plansApi.update(plan.id, {
         label: draft.label.trim(),
         description: draft.description.trim() || undefined,
         priority: Number(draft.priority),
@@ -107,7 +128,7 @@ export function PlanEditor({
       });
       toast.success(`"${draft.label.trim()}" saved.`);
       setConfirming(false);
-      onSaved();
+      onSaved(grandfatherNotice(saved.grandfatheredMandates));
     } catch (err) {
       setConfirming(false);
       toast.error(err instanceof Error ? err.message : 'Could not save the plan');

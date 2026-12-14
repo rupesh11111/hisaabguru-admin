@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, Check, CheckCircle2, Copy, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Copy, Info, X } from 'lucide-react';
 import {
   createContext,
   useCallback,
@@ -61,6 +61,30 @@ export function ErrorNote({ message }: { message: string }) {
           }}
           className="shrink-0 rounded p-1 text-danger/70 transition hover:bg-danger/10 hover:text-danger">
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Something the admin must know after an action, kept on the page until dismissed (a
+ * toast would vanish before it is read). Same lines format as `ErrorNote`.
+ */
+export function Notice({ message, onDismiss }: { message: string; onDismiss?: () => void }) {
+  return (
+    <div
+      role="status"
+      className="flex items-start gap-2 rounded-lg border border-accent/40 bg-accent-tint px-3 py-2 text-sm text-ink">
+      <Info className="mt-0.5 size-4 shrink-0 text-accent-deep" />
+      <MessageLines message={message} detailClass="text-muted" />
+      {onDismiss ? (
+        <button
+          type="button"
+          aria-label="Dismiss"
+          onClick={onDismiss}
+          className="shrink-0 rounded p-1 text-muted transition hover:text-ink">
+          <X className="size-3.5" />
         </button>
       ) : null}
     </div>

@@ -18,11 +18,9 @@ import {
 } from '@/components/ui';
 import { referralsApi, type UserWallet } from '@/lib/api';
 import { fmtDateTime, fmtRelative } from '@/lib/format';
+import { inr, parseRupees } from '@/lib/money';
 
 type WalletEntry = UserWallet['transactions'][number];
-
-const rupees = (paise: number) =>
-  `${paise < 0 ? '-' : ''}₹${(Math.abs(paise) / 100).toLocaleString('en-IN')}`;
 
 const entryTone = (t: WalletEntry): BadgeTone =>
   t.amount > 0 ? 'ok' : t.type === 'EXPIRE' ? 'neutral' : 'accent';
@@ -51,7 +49,7 @@ const columns: Column<WalletEntry>[] = [
     width: 'w-28',
     cell: (t) => (
       <span className={`tnum font-semibold ${t.amount < 0 ? 'text-danger' : 'text-ink'}`}>
-        {rupees(t.amount)}
+        {inr(t.amount)}
       </span>
     ),
   },
@@ -105,17 +103,24 @@ export function WalletCard({ userId }: { userId: string }) {
   const wallet = loaded?.userId === userId ? loaded.wallet : null;
   const error = failure?.userId === userId ? failure.message : null;
 
-  const rupeeValue = Number(amount);
-  const paise = Math.round(rupeeValue * 100);
-  const valid =
-    amount.trim() !== '' && Number.isFinite(rupeeValue) && paise !== 0 && reason.trim().length >= 3;
+  const parsed = parseRupees(amount, { allowNegative: true });
+  const amountError =
+    amount.trim() === ''
+      ? undefined
+      : !parsed.ok
+        ? 'Rupees, like 100, 49.50 or -50.'
+        : parsed.paise === 0
+          ? 'Enter an amount other than 0.'
+          : undefined;
+  const valid = parsed.ok && parsed.paise !== 0 && reason.trim().length >= 3;
 
   const adjust = async () => {
-    if (!valid) return;
+    if (!valid || !parsed.ok) return;
+    const paise = parsed.paise;
     setSaving(true);
     try {
-      setLoaded({ userId, wallet: await referralsApi.adjust(userId, paise, reason.trim()) });
-      toast.success(`${paise > 0 ? 'Added to' : 'Deducted from'} wallet: ${rupees(Math.abs(paise))}`);
+      setLoaded({ userId, wallet: await referralsApi.adjust(userId, parsed, reason.trim()) });
+      toast.success(`${paise > 0 ? 'Added to' : 'Deducted from'} wallet: ${inr(Math.abs(paise))}`);
       setAmount('');
       setReason('');
     } catch (err) {
@@ -149,7 +154,7 @@ export function WalletCard({ userId }: { userId: string }) {
               </span>
               <div>
                 <p className="text-xs font-semibold tracking-wide text-muted uppercase">Balance</p>
-                <p className="tnum text-2xl font-black text-ink">{rupees(wallet.balance)}</p>
+                <p className="tnum text-2xl font-black text-ink">{inr(wallet.balance)}</p>
               </div>
             </div>
 
@@ -157,6 +162,7 @@ export function WalletCard({ userId }: { userId: string }) {
               <Input
                 label="Amount (₹, negative = deduct)"
                 value={amount}
+                error={amountError}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="100 or -50"
                 inputMode="decimal"

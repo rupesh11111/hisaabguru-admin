@@ -19,15 +19,13 @@ import {
 } from '@/components/ui';
 import { invoicesApi, type InvoiceSummary } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
+import { inr } from '@/lib/money';
 import { isSuperAdmin, useSession } from '@/lib/session';
 import { useFetch } from '@/lib/use-fetch';
 import { useUrlSearch } from '@/lib/use-url-search';
 
 import { BillingProfileCard } from './billing-profile-card';
 import { printHtml } from './print-html';
-
-const rupees = (paise: number) =>
-  `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function InvoicesView() {
   const toast = useToast();
@@ -71,7 +69,9 @@ export function InvoicesView() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="GST invoices"
-        description="Issued by the API on its own: an invoice for every plan payment kept, a credit note for every refund. Plan prices include 18% GST."
+        description={`Issued by the API on its own: an invoice for every plan payment kept, a credit note for every refund.${
+          profile.data ? ` Plan prices include ${profile.data.gstRate}% GST.` : ''
+        }`}
       />
 
       {profile.error ? <ErrorNote message={profile.error} /> : null}
@@ -124,8 +124,7 @@ export function InvoicesView() {
                     </Td>
                     <Td className="max-w-80 text-muted">{r.description}</Td>
                     <Td align="right" className="tnum font-semibold">
-                      {r.kind === 'CREDIT_NOTE' ? '−' : ''}
-                      {rupees(r.total)}
+                      {inr(r.kind === 'CREDIT_NOTE' ? -r.total : r.total)}
                     </Td>
                     <Td align="right">
                       <Button size="sm" variant="secondary" onClick={() => print(r.id)}>

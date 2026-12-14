@@ -438,9 +438,13 @@ export type SubscriptionPlan = {
   maxBillsPerMonth: number;
   maxEmployeesPerShop: number;
   permissions: string[];
-  /** Smallest unit of `currency` (paise for INR). Null = "contact us" pricing. */
+  /** Paise, INR only (shown via `lib/money.ts`). Null = "contact us" pricing. */
   priceMonthly: number | null;
   priceYearly: number | null;
+  /** The API's newer name for the same paise; `plansApi` folds it into the field above. */
+  priceMonthlyPaise?: number | null;
+  priceYearlyPaise?: number | null;
+  /** Always INR; not used for display. */
   currency: string;
   archivedAt: string | null;
   subscribersCount: number;
@@ -496,7 +500,9 @@ export type SubscriptionHistoryEntry = {
   changedById: string | null;
   changedByPhone: string | null;
   reason: string | null;
+  /** Paise. */
   priceSnapshot: number | null;
+  priceSnapshotPaise?: number | null;
   currencySnapshot: string | null;
   paymentRef: string | null;
   createdAt: string;

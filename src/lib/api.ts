@@ -353,29 +353,46 @@ export const adminApi = {
 
 // ----- Subscription plans -----
 
+// ----- Platform money -----
+// The API is moving every paise field to a `…Paise` name (same value). Each read below
+// takes the new name first and falls back to the old one, so the panel works before and
+// after that deploy, and pages only ever see the old field names.
+
+const pick = <T>(alias: T | undefined, old: T): T => (alias === undefined ? old : alias);
+
+const normPlan = (p: SubscriptionPlan): SubscriptionPlan => ({
+  ...p,
+  priceMonthly: pick(p.priceMonthlyPaise, p.priceMonthly),
+  priceYearly: pick(p.priceYearlyPaise, p.priceYearly),
+});
+
+/** Present when a price change left running autopay customers on their old price. */
+export type GrandfatheredMandates = { monthly: number; yearly: number };
+
 // SubscriptionsController is also mounted under `admin`, so these share the prefix.
 export const plansApi = {
   list: (archived = false) =>
     request<SubscriptionPlan[]>('/admin/meta/subscription-plans', {
       query: { archived: archived ? 'true' : undefined },
-    }),
-  get: (id: string) => request<SubscriptionPlan>(`/admin/subscription-plans/${id}`),
+    }).then((all) => all.map(normPlan)),
+  get: (id: string) =>
+    request<SubscriptionPlan>(`/admin/subscription-plans/${id}`).then(normPlan),
   create: (input: CreateSubscriptionPlanInput) =>
     request<SubscriptionPlan>('/admin/subscription-plans', {
       method: 'POST',
       body: input,
-    }),
+    }).then(normPlan),
   update: (id: string, input: UpdateSubscriptionPlanInput) =>
-    request<SubscriptionPlan>(`/admin/subscription-plans/${id}`, {
-      method: 'PATCH',
-      body: input,
-    }),
+    request<SubscriptionPlan & { grandfatheredMandates?: GrandfatheredMandates }>(
+      `/admin/subscription-plans/${id}`,
+      { method: 'PATCH', body: input },
+    ).then((p) => ({ ...normPlan(p), grandfatheredMandates: p.grandfatheredMandates })),
   archive: (id: string) =>
     request<{ ok: boolean }>(`/admin/subscription-plans/${id}`, { method: 'DELETE' }),
   restore: (id: string) =>
     request<SubscriptionPlan>(`/admin/subscription-plans/${id}/restore`, {
       method: 'POST',
-    }),
+    }).then(normPlan),
 };
 
 // ----- Catalog options -----
@@ -416,6 +433,8 @@ export const subscriptionsApi = {
   history: (userId: string) =>
     request<SubscriptionHistoryEntry[]>(
       `/admin/users/${userId}/subscription/history`,
+    ).then((all) =>
+      all.map((h) => ({ ...h, priceSnapshot: pick(h.priceSnapshotPaise, h.priceSnapshot) })),
     ),
   change: (userId: string, input: ChangeSubscriptionInput) =>
     request<UserSubscription>(`/admin/users/${userId}/subscription`, {
@@ -430,13 +449,16 @@ export type UserAutopay = {
   period: 'MONTHLY' | 'YEARLY';
   /** Paise per cycle. */
   amount: number;
+  amountPaise?: number;
   nextChargeAt: string | null;
   cancelAtCycleEnd: boolean;
 };
 
 export const autopayApi = {
   get: (userId: string) =>
-    request<UserAutopay | null>(`/payments/autopay/users/${userId}`),
+    request<UserAutopay | null>(`/payments/autopay/users/${userId}`).then((a) =>
+      a ? { ...a, amount: pick(a.amountPaise, a.amount) } : a,
+    ),
   cancel: (userId: string) =>
     request<{ cancelled: true }>(`/payments/autopay/users/${userId}/cancel`, {
       method: 'POST',
@@ -466,10 +488,14 @@ export type AdminReferral = {
 export type UserWallet = {
   /** Paise spendable now. */
   balance: number;
+  balancePaise?: number;
+  walletBalancePaise?: number;
   lots: {
     id: string;
     amount: number;
     remaining: number;
+    amountPaise?: number;
+    remainingPaise?: number;
     source: 'REFERRAL_REFERRER' | 'REFERRAL_REFEREE' | 'ADMIN_ADJUST';
     expiresAt: string;
     expired: boolean;
@@ -480,6 +506,7 @@ export type UserWallet = {
     type: 'EARN' | 'SPEND' | 'RESTORE' | 'EXPIRE' | 'ADJUST';
     /** Signed paise. */
     amount: number;
+    amountPaise?: number;
     paymentId: string | null;
     reason: string | null;
     actorId: string | null;
@@ -499,14 +526,53 @@ export const referralsApi = {
       method: 'POST',
       body: { reason },
     }),
-  wallet: (userId: string) => request<UserWallet>(`/admin/users/${userId}/wallet`),
-  /** `amount` is signed paise: positive adds credit, negative deducts it. */
-  adjust: (userId: string, amount: number, reason: string) =>
-    request<UserWallet>(`/admin/users/${userId}/wallet/adjust`, {
-      method: 'POST',
-      body: { amount, reason },
-    }),
+  wallet: (userId: string) =>
+    request<UserWallet>(`/admin/users/${userId}/wallet`).then(normWallet),
+  /**
+   * `amount` comes from `parseRupees({ allowNegative: true })`: positive adds credit,
+   * negative deducts it. The rupee text goes up as typed, so no float touches it. An API
+   * from before `amountRupees` refuses the unknown field (forbidNonWhitelisted) without
+   * applying anything, and only then is the same amount resent as paise.
+   */
+  adjust: async (userId: string, amount: { rupees: string; paise: number }, reason: string) => {
+    const path = `/admin/users/${userId}/wallet/adjust`;
+    try {
+      return normWallet(
+        await request<UserWallet>(path, {
+          method: 'POST',
+          body: { amountRupees: amount.rupees, reason },
+        }),
+      );
+    } catch (err) {
+      if (
+        !(err instanceof ApiError) ||
+        err.statusCode !== 400 ||
+        !err.message.includes('amountRupees should not exist')
+      ) {
+        throw err;
+      }
+      return normWallet(
+        await request<UserWallet>(path, {
+          method: 'POST',
+          body: { amount: amount.paise, reason },
+        }),
+      );
+    }
+  },
 };
+
+function normWallet(w: UserWallet): UserWallet {
+  return {
+    ...w,
+    balance: pick(w.balancePaise, pick(w.walletBalancePaise, w.balance)),
+    lots: w.lots.map((l) => ({
+      ...l,
+      amount: pick(l.amountPaise, l.amount),
+      remaining: pick(l.remainingPaise, l.remaining),
+    })),
+    transactions: w.transactions.map((t) => ({ ...t, amount: pick(t.amountPaise, t.amount) })),
+  };
+}
 
 // ----- GST invoices -----
 
@@ -517,6 +583,7 @@ export type InvoiceSummary = {
   issuedAt: string;
   /** Paise, GST included. */
   total: number;
+  totalPaise?: number;
   currency: string;
   description: string;
   buyerName: string;
@@ -549,7 +616,9 @@ export type BillingProfileInput = Omit<BillingProfile, 'stateCode' | 'updatedAt'
  */
 export const invoicesApi = {
   page: (q?: string, cursor?: string) =>
-    request<InvoicePage>('/admin/invoices/page', { query: { q: q || undefined, cursor } }),
+    request<InvoicePage>('/admin/invoices/page', { query: { q: q || undefined, cursor } }).then(
+      (p) => ({ ...p, items: p.items.map((i) => ({ ...i, total: pick(i.totalPaise, i.total) })) }),
+    ),
   /** The printable document, rendered by the API so the app's PDF matches it. */
   document: (id: string) => request<{ number: string; html: string }>(`/admin/invoices/${id}`),
   profile: () => request<BillingProfile | null>('/admin/billing-profile'),

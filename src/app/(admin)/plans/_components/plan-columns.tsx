@@ -3,19 +3,13 @@
 import { Archive, ArchiveRestore, MoreHorizontal, Pencil } from 'lucide-react';
 
 import { Badge, DropdownMenu, type Column } from '@/components/ui';
+import { inr } from '@/lib/money';
 import type { SubscriptionPlan } from '@/lib/types';
 
 const nf = new Intl.NumberFormat('en-IN');
 
-/** Prices are stored in the smallest currency unit (paise for INR). */
-export function formatPrice(minor: number | null, currency: string): string {
-  if (minor === null) return 'Custom';
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(minor / 100);
-}
+/** Paise, INR only; null is "contact us" pricing. */
+const formatPrice = (paise: number | null): string => (paise === null ? 'Custom' : inr(paise));
 
 export type PlanAction = 'edit' | 'archive' | 'restore';
 
@@ -54,7 +48,7 @@ export function planColumns(
       header: 'Monthly',
       align: 'right',
       cell: (p) => (
-        <span className="tnum font-semibold text-ink">{formatPrice(p.priceMonthly, p.currency)}</span>
+        <span className="tnum font-semibold text-ink">{formatPrice(p.priceMonthly)}</span>
       ),
     },
     {
@@ -62,7 +56,7 @@ export function planColumns(
       header: 'Yearly',
       align: 'right',
       hideBelow: 'md',
-      cell: (p) => <span className="tnum text-muted">{formatPrice(p.priceYearly, p.currency)}</span>,
+      cell: (p) => <span className="tnum text-muted">{formatPrice(p.priceYearly)}</span>,
     },
     { key: 'shops', header: 'Shops', align: 'right', hideBelow: 'lg', cell: (p) => num(p.maxShops) },
     {

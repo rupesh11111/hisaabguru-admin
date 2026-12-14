@@ -8,6 +8,8 @@ import { invoicesApi, type BillingProfile } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 
 const toDateInput = (iso: string | undefined) => (iso ? iso.slice(0, 10) : '');
+/** SAC 998314 (SaaS) is 18% today. Seeds only a first save; afterwards the stored rate is sent back. */
+const FIRST_SETUP_GST_RATE = 18;
 
 /**
  * The seller block on every invoice. Until it is saved the API issues none. Only a
@@ -34,6 +36,7 @@ export function BillingProfileCard({
     toDateInput(current?.invoicesFrom) || new Date().toISOString().slice(0, 10),
   );
   const [saving, setSaving] = useState(false);
+  const gstRate = current?.gstRate ?? FIRST_SETUP_GST_RATE;
 
   const gstinShape = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin);
   const ready = legalName.trim() && address.trim() && gstinShape && /^[A-Z]{1,3}$/.test(prefix);
@@ -49,7 +52,8 @@ export function BillingProfileCard({
         phone: phone.trim() || null,
         invoicePrefix: prefix,
         sacCode: sac,
-        gstRate: 18,
+        // Kept as stored; the default only seeds the very first save.
+        gstRate,
         // Midnight India time on the chosen day.
         invoicesFrom: new Date(`${from}T00:00:00+05:30`).toISOString(),
       });
@@ -97,7 +101,7 @@ export function BillingProfileCard({
           onChange={(e) => setPrefix(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
           hint={`Numbers read ${prefix || 'HG'}/26-27/0001; credit notes ${prefix || 'HG'}C/26-27/0001. Changing it starts a new series.`}
         />
-        <Input label="SAC code" value={sac} disabled={!canEdit} onChange={(e) => setSac(e.target.value.trim())} hint="998314: IT services (SaaS). GST 18%, included in plan prices." />
+        <Input label="SAC code" value={sac} disabled={!canEdit} onChange={(e) => setSac(e.target.value.trim())} hint={`998314: IT services (SaaS). GST ${gstRate}%, included in plan prices.`} />
         <Input
           label="Invoice payments from"
           type="date"
