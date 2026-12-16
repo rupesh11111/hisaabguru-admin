@@ -2,6 +2,9 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // `next dev` answers 403 for its own scripts on any host but localhost, so the page
+  // opened at 127.0.0.1 span forever. Dev only; `next start` ignores it.
+  allowedDevOrigins: ['127.0.0.1'],
   // Emits .next/standalone with a self-contained server.js + only the traced
   // node_modules. Without it the Docker runtime stage would have to carry the
   // full dependency tree just to run `next start`.

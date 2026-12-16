@@ -34,7 +34,7 @@ export const NAV: NavSection[] = [
     title: 'Catalog',
     items: [
       { href: '/products', label: 'Products', icon: Package },
-      { href: '/catalog-options', label: 'Categories, Units & Packs', icon: Tags },
+      { href: '/catalog-options', label: 'Categories, Units, Packs & Sizes', icon: Tags },
       { href: '/shop-types', label: 'Shop types', icon: Shapes },
     ],
   },

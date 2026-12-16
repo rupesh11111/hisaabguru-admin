@@ -33,6 +33,8 @@ context every session, so each line has to earn its place. Full policy:
 - The API's `CORS_ORIGINS` must list this app's origin. Missing it surfaces here as
   "Can't reach the API server", exactly as if the API were down: the browser hides
   which one it was, so check both. The same appears while `start:dev` restarts the API.
+- In dev, open it at `http://localhost:3100`. Any other host needs an entry in `allowedDevOrigins` (`next.config.ts`),
+  or Next blocks its own scripts and the page spins forever, plus one in `CORS_ORIGINS` (`127.0.0.1` has both).
 - The route guard in `src/app/(admin)/layout.tsx` is a convenience redirect only. Every
   request is authorized server-side on the `admin:access` permission; forcing a URL just
   yields 403s.

@@ -406,7 +406,7 @@ export function ProductEditor({ id }: { id: string }) {
             <Card title="Before you create">
               <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-muted">
                 <li>Scan a barcode, then use Fill details to prefill from Open*Facts.</li>
-                <li>Category and unit are picked from Categories, Units &amp; Packs.</li>
+                <li>Category and unit are picked from Categories, Units, Packs &amp; Sizes.</li>
                 <li>Photos can be added once the product is saved.</li>
               </ul>
             </Card>

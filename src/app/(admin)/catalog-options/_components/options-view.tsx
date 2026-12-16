@@ -23,10 +23,9 @@ import { useUrlState } from '@/lib/use-url-state';
 
 import { optionColumns, type OptionAction } from './option-columns';
 import { OptionDialog } from './option-dialog';
-import { KIND_NOUN, KIND_PLURAL } from './option-kinds';
+import { KIND_NOUN, KIND_PLURAL, KIND_TAB, KINDS } from './option-kinds';
 
 const DEFAULT_VIEW = { tab: 'CATEGORY' as string, show: 'active' };
-const TABS = ['CATEGORY', 'UNIT', 'PACK'] as const;
 const SHOW = ['active', 'all'] as const;
 
 type Lists = Record<CatalogOptionKind, CatalogOption[]>;
@@ -36,12 +35,12 @@ type Editing = { option: CatalogOption | null } | null;
 
 export function OptionsView() {
   const toast = useToast();
-  const [view, setView] = useUrlState(DEFAULT_VIEW, { tab: TABS, show: SHOW });
+  const [view, setView] = useUrlState(DEFAULT_VIEW, { tab: KINDS, show: SHOW });
   const kind = view.tab as CatalogOptionKind;
   const showArchived = view.show === 'all';
   const [search, setSearch] = useState('');
 
-  // Both lists load together so both tabs can show a count.
+  // All lists load together so every tab can show a count.
   const {
     data: lists,
     loading,
@@ -50,12 +49,10 @@ export function OptionsView() {
   } = useFetch<Lists>(
     `options:${showArchived}`,
     async () => {
-      const [CATEGORY, UNIT, PACK] = await Promise.all([
-        catalogOptionsApi.list('CATEGORY', showArchived),
-        catalogOptionsApi.list('UNIT', showArchived),
-        catalogOptionsApi.list('PACK', showArchived),
-      ]);
-      return { CATEGORY, UNIT, PACK };
+      const loaded = await Promise.all(
+        KINDS.map(async (k) => [k, await catalogOptionsApi.list(k, showArchived)] as const),
+      );
+      return Object.fromEntries(loaded) as Lists;
     },
     'Could not load options',
   );
@@ -125,8 +122,8 @@ export function OptionsView() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Categories, Units & Packs"
-        description="Product forms and the app's loose-goods screens pick from these lists. Archiving an option only removes it from the picker; items keep their value."
+        title="Categories, Units, Packs & Sizes"
+        description="Product forms and the app's item, size and loose-goods screens pick from these lists. Archiving an option only removes it from the picker; items keep their value."
         actions={
           <Button onClick={() => setEditing({ option: null })}>
             <Plus />
@@ -145,11 +142,11 @@ export function OptionsView() {
               setSearch('');
               setView({ tab });
             }}
-            items={[
-              { value: 'CATEGORY', label: 'Categories', count: lists ? lists.CATEGORY.length : null },
-              { value: 'UNIT', label: 'Units', count: lists ? lists.UNIT.length : null },
-              { value: 'PACK', label: 'Packs', count: lists ? lists.PACK.length : null },
-            ]}
+            items={KINDS.map((k) => ({
+              value: k,
+              label: KIND_TAB[k],
+              count: lists ? lists[k].length : null,
+            }))}
           />
         </div>
 

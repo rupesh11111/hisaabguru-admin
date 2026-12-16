@@ -261,7 +261,7 @@ export type BulkImportResult = {
 
 // ----- Catalog options -----
 
-export type CatalogOptionKind = 'CATEGORY' | 'UNIT' | 'PACK';
+export type CatalogOptionKind = 'CATEGORY' | 'UNIT' | 'PACK' | 'SIZE' | 'COLOUR';
 
 /** Tol (weight), naap (volume) or gin (count). */
 export type SaleStyle = 'WEIGHT' | 'VOLUME' | 'COUNT';
@@ -291,6 +291,8 @@ export type CatalogOption = {
   shopTypes: string[];
   /** Category only: the app turns expiry tracking on for new items of it. */
   trackExpiryDefault: boolean;
+  /** Category only: the app asks IMEI / serial numbers for new items of it. */
+  trackSerialDefault: boolean;
   archivedAt: string | null;
   usage: { inventory: number; products: number };
 };
@@ -311,8 +313,9 @@ export type CreateCatalogOptionInput = {
   labelEnglish: string;
   sortOrder?: number;
   shopTypes?: string[];
-  /** Category only: the API refuses it on a unit or pack. */
+  /** Category only: the API refuses these two on any other kind. */
   trackExpiryDefault?: boolean;
+  trackSerialDefault?: boolean;
 } & LooseOptionFields;
 
 export type UpdateCatalogOptionInput = Partial<

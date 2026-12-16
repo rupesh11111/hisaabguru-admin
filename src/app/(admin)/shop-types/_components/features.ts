@@ -23,6 +23,18 @@ const FEATURES: Record<string, { label: string; hint: string }> = {
     label: 'Licence numbers',
     hint: 'Settings asks the shop licences, printed at the top of every bill.',
   },
+  variants: {
+    label: 'Sizes and colours',
+    hint: 'One form makes every size and colour of a thing, each with its own stock; the bill picks one.',
+  },
+  serial: {
+    label: 'IMEI / serial number',
+    hint: 'Purchase and bill ask each piece’s number. Reminds when empty, never blocks.',
+  },
+  warranty: {
+    label: 'Warranty',
+    hint: 'Item form asks the months; the bill prints the date it runs to.',
+  },
 };
 
 export const featureLabel = (key: string) => FEATURES[key]?.label ?? key;

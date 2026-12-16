@@ -12,7 +12,7 @@ import type {
   ShopType,
 } from '@/lib/types';
 
-import { KIND_NOUN, SALE_STYLE_OPTIONS } from './option-kinds';
+import { hasLooseFields, KIND_NOUN, SALE_STYLE_OPTIONS, VALUE_EXAMPLE } from './option-kinds';
 
 type LabelDraft = {
   labelHinglish: string;
@@ -27,6 +27,7 @@ type LabelDraft = {
   amounts: string;
   shopTypes: string[];
   trackExpiryDefault: boolean;
+  trackSerialDefault: boolean;
 };
 
 const EMPTY_LABELS: LabelDraft = {
@@ -41,6 +42,7 @@ const EMPTY_LABELS: LabelDraft = {
   amounts: '',
   shopTypes: [],
   trackExpiryDefault: false,
+  trackSerialDefault: false,
 };
 
 function toDraft(o: CatalogOption): LabelDraft {
@@ -56,6 +58,7 @@ function toDraft(o: CatalogOption): LabelDraft {
     amounts: o.amounts.join(', '),
     shopTypes: o.shopTypes,
     trackExpiryDefault: o.trackExpiryDefault,
+    trackSerialDefault: o.trackSerialDefault,
   };
 }
 
@@ -70,13 +73,22 @@ function parseAmounts(text: string): number[] | null {
   return nums.every((n) => n > 0) ? nums : null;
 }
 
-/** The loose-goods fields this kind takes; the API refuses the others. */
-function kindFieldsOf(
-  kind: CatalogOptionKind,
-  d: LabelDraft,
-): (LooseOptionFields & { trackExpiryDefault?: boolean }) | string {
+type KindFields = LooseOptionFields & {
+  trackExpiryDefault?: boolean;
+  trackSerialDefault?: boolean;
+};
+
+/** The fields only this kind takes (the API refuses the others), or what is wrong with them. */
+function kindFieldsOf(kind: CatalogOptionKind, d: LabelDraft): KindFields | string {
+  if (!hasLooseFields(kind)) return {};
   const saleStyle = d.saleStyle || null;
-  if (kind === 'CATEGORY') return { saleStyle, trackExpiryDefault: d.trackExpiryDefault };
+  if (kind === 'CATEGORY') {
+    return {
+      saleStyle,
+      trackExpiryDefault: d.trackExpiryDefault,
+      trackSerialDefault: d.trackSerialDefault,
+    };
+  }
   const amounts = parseAmounts(d.amounts);
   if (!amounts) return 'Amounts: up to 6 numbers separated by commas, like 0.25, 0.5, 1.';
   if (kind === 'PACK') return { saleStyle, amounts };
@@ -222,7 +234,7 @@ export function OptionDialog({
               label="Value *"
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder={isCategory ? 'Biscuits' : kind === 'PACK' ? 'bag' : 'packet'}
+              placeholder={VALUE_EXAMPLE[kind]}
               className="font-mono"
             />
           )}
@@ -292,69 +304,103 @@ export function OptionDialog({
             </span>
           </label>
         ) : null}
-        <div className="sm:col-span-2 border-t border-line pt-4">
-          <p className="text-sm font-semibold text-ink">Loose goods (khula maal)</p>
-          <p className="text-xs text-muted">
-            {kind === 'CATEGORY'
-              ? 'Pre-picks the first question on the app item form. The shop can change it.'
-              : kind === 'PACK'
-                ? 'A pack the shop buys in. The app suggests these sizes; the shop can type its own.'
-                : 'How this unit sells. Every phone reads it on its next load, no release needed.'}
-          </p>
-        </div>
-        <Select<SaleStyle | ''>
-          label={isCategory ? 'Usually sold' : 'Sold by'}
-          value={draft.saleStyle}
-          options={SALE_STYLE_OPTIONS}
-          onChange={(saleStyle) => patch({ saleStyle })}
-        />
-        {kind === 'UNIT' ? (
-          <div className="flex items-end pb-2">
-            <Switch
-              label="Sells in parts (tol / naap)"
-              hint="On for kg and litre: 0.78 kg can be sold. Off means whole numbers only."
-              checked={draft.allowsFraction}
-              onChange={(allowsFraction) => patch({ allowsFraction })}
+        {isCategory ? (
+          <label className="flex items-start gap-2 text-sm text-ink sm:col-span-2">
+            <Checkbox
+              checked={draft.trackSerialDefault}
+              onChange={() => patch({ trackSerialDefault: !draft.trackSerialDefault })}
+              label="Ask IMEI / serial number on new items"
             />
-          </div>
+            <span>
+              <span className="font-semibold">Ask IMEI / serial number on new items</span>
+              <span className="block text-xs text-muted">
+                For phones, TVs and batteries. The shop can still turn it off on an item.
+              </span>
+            </span>
+          </label>
         ) : null}
-        {kind === 'UNIT' ? (
-          <>
-            <Input
-              label="Small unit"
-              value={draft.smallUnit}
-              placeholder="gram"
-              hint="A unit value from this list. The app shows 49 kg 220 g."
-              className="font-mono"
-              onChange={(e) => patch({ smallUnit: e.target.value })}
-            />
-            <Input
-              label="Small units in one"
-              value={draft.smallPer}
-              inputMode="numeric"
-              placeholder="1000"
-              onChange={(e) => patch({ smallPer: e.target.value })}
-            />
-          </>
-        ) : null}
-        {kind !== 'CATEGORY' ? (
-          <div className="sm:col-span-2">
-            <Input
-              label={kind === 'PACK' ? 'Usual sizes' : 'Sale-sheet chips'}
-              value={draft.amounts}
-              placeholder={kind === 'PACK' ? '25, 50' : '0.25, 0.5, 1, 5'}
-              hint={
-                kind === 'PACK'
-                  ? 'In the item unit (kg, litre, piece). Up to 6.'
-                  : "In this unit. Shown until a shop's own most-sold amounts take over. Up to 6."
-              }
-              onChange={(e) => patch({ amounts: e.target.value })}
-            />
-          </div>
+        {hasLooseFields(kind) ? (
+          <LooseFieldsSection kind={kind} draft={draft} patch={patch} />
         ) : null}
         {/* Enter in a field submits, as it would in any form. */}
         <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
       </form>
     </ConfirmDialog>
+  );
+}
+
+/** How loose goods (khula maal) of this kind sell. */
+function LooseFieldsSection({
+  kind,
+  draft,
+  patch,
+}: {
+  kind: CatalogOptionKind;
+  draft: LabelDraft;
+  patch: (next: Partial<LabelDraft>) => void;
+}) {
+  return (
+    <>
+      <div className="sm:col-span-2 border-t border-line pt-4">
+        <p className="text-sm font-semibold text-ink">Loose goods (khula maal)</p>
+        <p className="text-xs text-muted">
+          {kind === 'CATEGORY'
+            ? 'Pre-picks the first question on the app item form. The shop can change it.'
+            : kind === 'PACK'
+              ? 'A pack the shop buys in. The app suggests these sizes; the shop can type its own.'
+              : 'How this unit sells. Every phone reads it on its next load, no release needed.'}
+        </p>
+      </div>
+      <Select<SaleStyle | ''>
+        label={kind === 'CATEGORY' ? 'Usually sold' : 'Sold by'}
+        value={draft.saleStyle}
+        options={SALE_STYLE_OPTIONS}
+        onChange={(saleStyle) => patch({ saleStyle })}
+      />
+      {kind === 'UNIT' ? (
+        <div className="flex items-end pb-2">
+          <Switch
+            label="Sells in parts (tol / naap)"
+            hint="On for kg and litre: 0.78 kg can be sold. Off means whole numbers only."
+            checked={draft.allowsFraction}
+            onChange={(allowsFraction) => patch({ allowsFraction })}
+          />
+        </div>
+      ) : null}
+      {kind === 'UNIT' ? (
+        <>
+          <Input
+            label="Small unit"
+            value={draft.smallUnit}
+            placeholder="gram"
+            hint="A unit value from this list. The app shows 49 kg 220 g."
+            className="font-mono"
+            onChange={(e) => patch({ smallUnit: e.target.value })}
+          />
+          <Input
+            label="Small units in one"
+            value={draft.smallPer}
+            inputMode="numeric"
+            placeholder="1000"
+            onChange={(e) => patch({ smallPer: e.target.value })}
+          />
+        </>
+      ) : null}
+      {kind !== 'CATEGORY' ? (
+        <div className="sm:col-span-2">
+          <Input
+            label={kind === 'PACK' ? 'Usual sizes' : 'Sale-sheet chips'}
+            value={draft.amounts}
+            placeholder={kind === 'PACK' ? '25, 50' : '0.25, 0.5, 1, 5'}
+            hint={
+              kind === 'PACK'
+                ? 'In the item unit (kg, litre, piece). Up to 6.'
+                : "In this unit. Shown until a shop's own most-sold amounts take over. Up to 6."
+            }
+            onChange={(e) => patch({ amounts: e.target.value })}
+          />
+        </div>
+      ) : null}
+    </>
   );
 }
