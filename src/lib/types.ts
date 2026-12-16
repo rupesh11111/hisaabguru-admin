@@ -289,6 +289,8 @@ export type CatalogOption = {
   amounts: number[];
   /** Shop type or group keys it is offered to; empty is every shop. */
   shopTypes: string[];
+  /** Category only: the app turns expiry tracking on for new items of it. */
+  trackExpiryDefault: boolean;
   archivedAt: string | null;
   usage: { inventory: number; products: number };
 };
@@ -309,6 +311,8 @@ export type CreateCatalogOptionInput = {
   labelEnglish: string;
   sortOrder?: number;
   shopTypes?: string[];
+  /** Category only: the API refuses it on a unit or pack. */
+  trackExpiryDefault?: boolean;
 } & LooseOptionFields;
 
 export type UpdateCatalogOptionInput = Partial<

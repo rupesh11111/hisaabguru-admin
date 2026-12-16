@@ -26,6 +26,7 @@ type LabelDraft = {
   /** Comma-separated, as typed: "0.25, 0.5, 1, 5". */
   amounts: string;
   shopTypes: string[];
+  trackExpiryDefault: boolean;
 };
 
 const EMPTY_LABELS: LabelDraft = {
@@ -39,6 +40,7 @@ const EMPTY_LABELS: LabelDraft = {
   smallPer: '',
   amounts: '',
   shopTypes: [],
+  trackExpiryDefault: false,
 };
 
 function toDraft(o: CatalogOption): LabelDraft {
@@ -53,6 +55,7 @@ function toDraft(o: CatalogOption): LabelDraft {
     smallPer: o.smallPer === null ? '' : String(o.smallPer),
     amounts: o.amounts.join(', '),
     shopTypes: o.shopTypes,
+    trackExpiryDefault: o.trackExpiryDefault,
   };
 }
 
@@ -68,9 +71,12 @@ function parseAmounts(text: string): number[] | null {
 }
 
 /** The loose-goods fields this kind takes; the API refuses the others. */
-function looseOf(kind: CatalogOptionKind, d: LabelDraft): LooseOptionFields | string {
+function kindFieldsOf(
+  kind: CatalogOptionKind,
+  d: LabelDraft,
+): (LooseOptionFields & { trackExpiryDefault?: boolean }) | string {
   const saleStyle = d.saleStyle || null;
-  if (kind === 'CATEGORY') return { saleStyle };
+  if (kind === 'CATEGORY') return { saleStyle, trackExpiryDefault: d.trackExpiryDefault };
   const amounts = parseAmounts(d.amounts);
   if (!amounts) return 'Amounts: up to 6 numbers separated by commas, like 0.25, 0.5, 1.';
   if (kind === 'PACK') return { saleStyle, amounts };
@@ -143,7 +149,7 @@ export function OptionDialog({
       setError('Sort order must be a number');
       return;
     }
-    const loose = looseOf(kind, draft);
+    const loose = kindFieldsOf(kind, draft);
     if (typeof loose === 'string') {
       setError(loose);
       return;
@@ -271,6 +277,21 @@ export function OptionDialog({
             </div>
           </fieldset>
         )}
+        {isCategory ? (
+          <label className="flex items-start gap-2 border-t border-line pt-4 text-sm text-ink sm:col-span-2">
+            <Checkbox
+              checked={draft.trackExpiryDefault}
+              onChange={() => patch({ trackExpiryDefault: !draft.trackExpiryDefault })}
+              label="Track expiry on new items"
+            />
+            <span>
+              <span className="font-semibold">Track expiry on new items</span>
+              <span className="block text-xs text-muted">
+                For medicines, seeds and pesticides. The shop can still turn it off on an item.
+              </span>
+            </span>
+          </label>
+        ) : null}
         <div className="sm:col-span-2 border-t border-line pt-4">
           <p className="text-sm font-semibold text-ink">Loose goods (khula maal)</p>
           <p className="text-xs text-muted">
