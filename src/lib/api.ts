@@ -35,6 +35,8 @@ import type {
   ProductListParams,
   ShopDetail,
   ShopListItem,
+  ShopType,
+  ShopTypeInput,
   SubscriptionHistoryEntry,
   SubscriptionPlan,
   UpdateCatalogOptionInput,
@@ -419,6 +421,19 @@ export const catalogOptionsApi = {
     request<CatalogOption>(`/admin/meta/catalog-options/${id}/restore`, {
       method: 'POST',
     }),
+};
+
+export const shopTypesApi = {
+  /** Every type, archived too, and the feature keys one can have. */
+  list: () => request<{ items: ShopType[]; features: string[] }>('/admin/meta/shop-types'),
+  create: (input: ShopTypeInput & { key: string; parentKey: string }) =>
+    request<ShopType>('/admin/meta/shop-types', { method: 'POST', body: input }),
+  update: (key: string, input: ShopTypeInput) =>
+    request<ShopType>(`/admin/meta/shop-types/${key}`, { method: 'PATCH', body: input }),
+  archive: (key: string) =>
+    request<ShopType>(`/admin/meta/shop-types/${key}`, { method: 'DELETE' }),
+  restore: (key: string) =>
+    request<ShopType>(`/admin/meta/shop-types/${key}/restore`, { method: 'POST' }),
 };
 
 /**

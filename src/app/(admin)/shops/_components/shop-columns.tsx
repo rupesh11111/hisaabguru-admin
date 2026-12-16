@@ -26,7 +26,9 @@ export const shopColumns: Column<ShopListItem>[] = [
           </Link>
           {s.bills === 0 ? <Badge label="No bills yet" /> : null}
         </span>
-        <span className="mt-0.5 block truncate text-xs text-muted">{s.city || '—'}</span>
+        <span className="mt-0.5 block truncate text-xs text-muted">
+          {[s.shopType?.label, s.city].filter(Boolean).join(' · ') || '—'}
+        </span>
       </span>
     ),
   },

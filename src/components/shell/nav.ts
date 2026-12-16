@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Package,
   Rocket,
+  Shapes,
   Store,
   Tags,
   Users,
@@ -34,6 +35,7 @@ export const NAV: NavSection[] = [
     items: [
       { href: '/products', label: 'Products', icon: Package },
       { href: '/catalog-options', label: 'Categories, Units & Packs', icon: Tags },
+      { href: '/shop-types', label: 'Shop types', icon: Shapes },
     ],
   },
   {

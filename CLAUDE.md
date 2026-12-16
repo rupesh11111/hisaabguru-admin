@@ -81,6 +81,10 @@ Category and unit are picked from `catalogOptionsApi`, but older rows hold free 
 list does not contain. The product form must keep showing such a value as an old value,
 or the select displays the first option while the form still holds the text.
 
+Shop types (`/shop-types`) decide which categories, units and packs a shop is offered and which boxes its
+app shows. The API sends the list of feature keys; `shop-types/features.ts` holds their words, so a key
+added in the backend needs its label there. A grouping (no parent) can be edited, never added or archived.
+
 Quantities can be decimal (0.78 kg) since loose goods. Show a stock through `lib/quantity.ts`
 `fmtQty`, which reads the small unit from the unit list, never as a raw number. "One piece
 holds" is `contentQty` + `contentUnit`; the API writes `packSize` from them, so the form sends

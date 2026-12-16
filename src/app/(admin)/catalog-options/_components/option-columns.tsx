@@ -45,6 +45,7 @@ function actionsFor(o: CatalogOption, onAction: (a: OptionAction, o: CatalogOpti
 
 export function optionColumns(
   onAction: (a: OptionAction, o: CatalogOption) => void,
+  shopTypeLabel: (key: string) => string,
 ): Column<CatalogOption>[] {
   return [
     {
@@ -66,6 +67,16 @@ export function optionColumns(
     { key: 'hinglish', header: 'Hinglish', cell: (o) => <span className="text-ink">{o.labelHinglish}</span> },
     { key: 'hindi', header: 'Hindi', hideBelow: 'md', cell: (o) => <span className="text-ink">{o.labelHindi}</span> },
     { key: 'english', header: 'English', cell: (o) => <span className="text-ink">{o.labelEnglish}</span> },
+    {
+      key: 'shops',
+      header: 'Offered to',
+      hideBelow: 'md',
+      cell: (o) => (
+        <span className="text-xs text-muted">
+          {o.shopTypes.length ? o.shopTypes.map(shopTypeLabel).join(', ') : 'Every shop'}
+        </span>
+      ),
+    },
     {
       key: 'sale',
       header: 'Sold as',

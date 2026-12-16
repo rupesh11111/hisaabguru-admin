@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 
-import { ConfirmDialog, ErrorNote, Input, Select, Switch } from '@/components/ui';
+import { Checkbox, ConfirmDialog, ErrorNote, Input, Select, Switch } from '@/components/ui';
 import { ApiError, catalogOptionsApi } from '@/lib/api';
 import type {
   CatalogOption,
   CatalogOptionKind,
   LooseOptionFields,
   SaleStyle,
+  ShopType,
 } from '@/lib/types';
 
 import { KIND_NOUN, SALE_STYLE_OPTIONS } from './option-kinds';
@@ -24,6 +25,7 @@ type LabelDraft = {
   smallPer: string;
   /** Comma-separated, as typed: "0.25, 0.5, 1, 5". */
   amounts: string;
+  shopTypes: string[];
 };
 
 const EMPTY_LABELS: LabelDraft = {
@@ -36,6 +38,7 @@ const EMPTY_LABELS: LabelDraft = {
   smallUnit: '',
   smallPer: '',
   amounts: '',
+  shopTypes: [],
 };
 
 function toDraft(o: CatalogOption): LabelDraft {
@@ -49,6 +52,7 @@ function toDraft(o: CatalogOption): LabelDraft {
     smallUnit: o.smallUnit ?? '',
     smallPer: o.smallPer === null ? '' : String(o.smallPer),
     amounts: o.amounts.join(', '),
+    shopTypes: o.shopTypes,
   };
 }
 
@@ -97,6 +101,7 @@ function toPayload(d: LabelDraft) {
     labelHindi: d.labelHindi.trim(),
     labelEnglish: d.labelEnglish.trim(),
     sortOrder: sortOrder ? Number(sortOrder) : undefined,
+    shopTypes: d.shopTypes,
   };
 }
 
@@ -109,11 +114,13 @@ function toPayload(d: LabelDraft) {
 export function OptionDialog({
   kind,
   option,
+  shopTypes,
   onClose,
   onSaved,
 }: {
   kind: CatalogOptionKind;
   option: CatalogOption | null;
+  shopTypes: ShopType[];
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
@@ -236,6 +243,34 @@ export function OptionDialog({
           hint="Lower numbers appear higher in the picker."
           onChange={(e) => patch({ sortOrder: e.target.value })}
         />
+        {option?.isSystem ? null : (
+          <fieldset className="border-t border-line pt-4 sm:col-span-2">
+            <legend className="sr-only">Which shops</legend>
+            <p className="text-sm font-semibold text-ink">Which shops are offered it</p>
+            <p className="mb-3 text-xs text-muted">
+              None ticked means every shop. An item that already holds it is never affected.
+            </p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {shopTypes.map((t) => (
+                <label key={t.key} className="flex items-center gap-2 text-sm text-ink">
+                  <Checkbox
+                    checked={draft.shopTypes.includes(t.key)}
+                    onChange={() =>
+                      patch({
+                        shopTypes: draft.shopTypes.includes(t.key)
+                          ? draft.shopTypes.filter((k) => k !== t.key)
+                          : [...draft.shopTypes, t.key],
+                      })
+                    }
+                    label={t.labelEnglish}
+                  />
+                  {t.labelEnglish}
+                  {t.parentKey === null ? <span className="text-xs text-muted">(group)</span> : null}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <div className="sm:col-span-2 border-t border-line pt-4">
           <p className="text-sm font-semibold text-ink">Loose goods (khula maal)</p>
           <p className="text-xs text-muted">

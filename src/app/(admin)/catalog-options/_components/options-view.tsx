@@ -16,7 +16,7 @@ import {
   Tabs,
   useToast,
 } from '@/components/ui';
-import { catalogOptionsApi } from '@/lib/api';
+import { catalogOptionsApi, shopTypesApi } from '@/lib/api';
 import type { CatalogOption, CatalogOptionKind } from '@/lib/types';
 import { useFetch } from '@/lib/use-fetch';
 import { useUrlState } from '@/lib/use-url-state';
@@ -60,6 +60,8 @@ export function OptionsView() {
     'Could not load options',
   );
 
+  const { data: types } = useFetch('shop-types', shopTypesApi.list, 'Could not load shop types');
+
   const [editing, setEditing] = useState<Editing>(null);
   const [archiveTarget, setArchiveTarget] = useState<CatalogOption | null>(null);
   const [archiving, setArchiving] = useState(false);
@@ -101,7 +103,14 @@ export function OptionsView() {
     }
   };
 
-  const columns = useMemo(() => optionColumns(onAction), [onAction]);
+  const columns = useMemo(
+    () =>
+      optionColumns(
+        onAction,
+        (key) => types?.items.find((t) => t.key === key)?.labelEnglish ?? key,
+      ),
+    [onAction, types],
+  );
   const term = search.trim().toLowerCase();
   const rows = (lists?.[kind] ?? []).filter(
     (o) =>
@@ -195,6 +204,7 @@ export function OptionsView() {
           key={editing.option?.id ?? `new-${kind}`}
           kind={editing.option?.kind ?? kind}
           option={editing.option}
+          shopTypes={types?.items ?? []}
           onClose={() => setEditing(null)}
           onSaved={(message) => {
             setEditing(null);

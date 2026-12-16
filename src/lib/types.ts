@@ -287,6 +287,8 @@ export type CatalogOption = {
   smallPer: number | null;
   /** Unit: sale-sheet chips. Pack: usual sizes. */
   amounts: number[];
+  /** Shop type or group keys it is offered to; empty is every shop. */
+  shopTypes: string[];
   archivedAt: string | null;
   usage: { inventory: number; products: number };
 };
@@ -306,11 +308,32 @@ export type CreateCatalogOptionInput = {
   labelHindi: string;
   labelEnglish: string;
   sortOrder?: number;
+  shopTypes?: string[];
 } & LooseOptionFields;
 
 export type UpdateCatalogOptionInput = Partial<
   Omit<CreateCatalogOptionInput, 'kind' | 'value'>
 >;
+
+// ----- Shop types -----
+
+/** A kind of shop. No `parentKey` = our own grouping, which shopkeepers never see. */
+export type ShopType = {
+  key: string;
+  parentKey: string | null;
+  labelHinglish: string;
+  labelHindi: string;
+  labelEnglish: string;
+  icon: string;
+  features: string[];
+  sortOrder: number;
+  archivedAt: string | null;
+  shops: number;
+};
+
+export type ShopTypeInput = Partial<Omit<ShopType, 'key' | 'archivedAt' | 'shops' | 'parentKey'>> & {
+  parentKey?: string;
+};
 
 // ----- Users -----
 
@@ -350,6 +373,8 @@ export type ShopListItem = {
   ownerName: string;
   city: string;
   owner: { id: string; phoneNumber: string } | null;
+  /** Absent from an older API. */
+  shopType?: { key: string; label: string };
   members: number;
   bills: number;
   items: number;
