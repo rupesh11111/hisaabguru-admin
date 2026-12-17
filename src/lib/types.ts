@@ -293,6 +293,13 @@ export type CatalogOption = {
   trackExpiryDefault: boolean;
   /** Category only: the app asks IMEI / serial numbers for new items of it. */
   trackSerialDefault: boolean;
+  /** Categories: the GST the app suggests for its items. The shopkeeper still confirms it. */
+  gstRate: number | null;
+  /** Clothes and shoes: 5% or 18% by the price of the piece; `gstRate` is then null. */
+  gstByPrice: boolean;
+  hsn: string | null;
+  /** Units: the government's unit code (KGS, PCS) the GST Excel writes. */
+  uqc: string | null;
   archivedAt: string | null;
   usage: { inventory: number; products: number };
 };
@@ -316,6 +323,10 @@ export type CreateCatalogOptionInput = {
   /** Category only: the API refuses these two on any other kind. */
   trackExpiryDefault?: boolean;
   trackSerialDefault?: boolean;
+  gstRate?: number | null;
+  gstByPrice?: boolean;
+  hsn?: string | null;
+  uqc?: string | null;
 } & LooseOptionFields;
 
 export type UpdateCatalogOptionInput = Partial<

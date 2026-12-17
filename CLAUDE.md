@@ -83,6 +83,9 @@ Category and unit are picked from `catalogOptionsApi`, but older rows hold free 
 list does not contain. The product form must keep showing such a value as an old value,
 or the select displays the first option while the form still holds the text.
 
+A category's GST % and HSN and a unit's GST code are set in the same dialog. They are suggestions a shop
+confirms; leave a category of mixed rates empty, because a wrong hint becomes wrong tax on real bills.
+
 Shop types (`/shop-types`) decide which categories, units and packs a shop is offered and which boxes its
 app shows. The API sends the list of feature keys; `shop-types/features.ts` holds their words, so a key
 added in the backend needs its label there. A grouping (no parent) can be edited, never added or archived.

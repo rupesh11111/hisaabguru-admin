@@ -28,7 +28,19 @@ type LabelDraft = {
   shopTypes: string[];
   trackExpiryDefault: boolean;
   trackSerialDefault: boolean;
+  gst: GstAnswer;
+  hsn: string;
+  uqc: string;
 };
+
+/** The rates in force; the API refuses any other (`common/tax/gst.ts`). */
+const GST_RATES = ['0', '0.25', '1.5', '3', '5', '18', '40'] as const;
+type GstAnswer = '' | 'byPrice' | (typeof GST_RATES)[number];
+const GST_OPTIONS: { value: GstAnswer; label: string }[] = [
+  { value: '', label: 'No suggestion' },
+  ...GST_RATES.map((rate) => ({ value: rate, label: `${rate}%` })),
+  { value: 'byPrice', label: '5% up to ₹2,500, else 18%' },
+];
 
 const EMPTY_LABELS: LabelDraft = {
   labelHinglish: '',
@@ -43,6 +55,9 @@ const EMPTY_LABELS: LabelDraft = {
   shopTypes: [],
   trackExpiryDefault: false,
   trackSerialDefault: false,
+  gst: '',
+  hsn: '',
+  uqc: '',
 };
 
 function toDraft(o: CatalogOption): LabelDraft {
@@ -59,6 +74,9 @@ function toDraft(o: CatalogOption): LabelDraft {
     shopTypes: o.shopTypes,
     trackExpiryDefault: o.trackExpiryDefault,
     trackSerialDefault: o.trackSerialDefault,
+    gst: o.gstByPrice ? 'byPrice' : (GST_RATES.find((rate) => Number(rate) === o.gstRate) ?? ''),
+    hsn: o.hsn ?? '',
+    uqc: o.uqc ?? '',
   };
 }
 
@@ -76,6 +94,10 @@ function parseAmounts(text: string): number[] | null {
 type KindFields = LooseOptionFields & {
   trackExpiryDefault?: boolean;
   trackSerialDefault?: boolean;
+  gstRate?: number | null;
+  gstByPrice?: boolean;
+  hsn?: string | null;
+  uqc?: string | null;
 };
 
 /** The fields only this kind takes (the API refuses the others), or what is wrong with them. */
@@ -83,10 +105,16 @@ function kindFieldsOf(kind: CatalogOptionKind, d: LabelDraft): KindFields | stri
   if (!hasLooseFields(kind)) return {};
   const saleStyle = d.saleStyle || null;
   if (kind === 'CATEGORY') {
+    const hsn = d.hsn.trim();
+    if (!/^(\d{4}|\d{6}|\d{8})?$/.test(hsn)) return 'HSN is 4, 6 or 8 digits.';
+    const byPrice = d.gst === 'byPrice';
     return {
       saleStyle,
       trackExpiryDefault: d.trackExpiryDefault,
       trackSerialDefault: d.trackSerialDefault,
+      gstRate: byPrice || d.gst === '' ? null : Number(d.gst),
+      gstByPrice: byPrice,
+      hsn: hsn || null,
     };
   }
   const amounts = parseAmounts(d.amounts);
@@ -97,8 +125,11 @@ function kindFieldsOf(kind: CatalogOptionKind, d: LabelDraft): KindFields | stri
   if ((smallUnit === null) !== (per === '') || (per && !/^\d+$/.test(per))) {
     return 'Small unit needs both its name and how many make one (gram, 1000).';
   }
+  const uqc = d.uqc.trim().toUpperCase();
+  if (!/^([A-Z]{3})?$/.test(uqc)) return 'GST unit code is 3 letters, like KGS or PCS.';
   return {
     saleStyle,
+    uqc: uqc || null,
     allowsFraction: d.allowsFraction,
     smallUnit,
     smallPer: per ? Number(per) : null,
@@ -319,6 +350,7 @@ export function OptionDialog({
             </span>
           </label>
         ) : null}
+        {isCategory ? <GstFieldsSection draft={draft} patch={patch} /> : null}
         {hasLooseFields(kind) ? (
           <LooseFieldsSection kind={kind} draft={draft} patch={patch} />
         ) : null}
@@ -326,6 +358,42 @@ export function OptionDialog({
         <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
       </form>
     </ConfirmDialog>
+  );
+}
+
+/** What the app offers a GST shop for this category's items, for one tap. */
+function GstFieldsSection({
+  draft,
+  patch,
+}: {
+  draft: LabelDraft;
+  patch: (next: Partial<LabelDraft>) => void;
+}) {
+  return (
+    <>
+      <div className="sm:col-span-2 border-t border-line pt-4">
+        <p className="text-sm font-semibold text-ink">GST</p>
+        <p className="text-xs text-muted">
+          Only a suggestion: the shop confirms it, and items already filled never change. Leave it
+          empty when the category holds goods of different rates.
+        </p>
+      </div>
+      <Select<GstAnswer>
+        label="Usual GST"
+        value={draft.gst}
+        options={GST_OPTIONS}
+        onChange={(gst) => patch({ gst })}
+      />
+      <Input
+        label="HSN code"
+        value={draft.hsn}
+        inputMode="numeric"
+        placeholder="6205"
+        hint="4, 6 or 8 digits. Empty when its items have different codes."
+        className="font-mono"
+        onChange={(e) => patch({ hsn: e.target.value })}
+      />
+    </>
   );
 }
 
@@ -383,6 +451,15 @@ function LooseFieldsSection({
             inputMode="numeric"
             placeholder="1000"
             onChange={(e) => patch({ smallPer: e.target.value })}
+          />
+          <Input
+            label="GST unit code"
+            value={draft.uqc}
+            placeholder="KGS"
+            maxLength={3}
+            hint="The government's code, written in the CA's Excel: KGS, LTR, PCS, MTR. Empty is written as OTH."
+            className="font-mono uppercase"
+            onChange={(e) => patch({ uqc: e.target.value })}
           />
         </>
       ) : null}
