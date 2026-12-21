@@ -1,5 +1,5 @@
 /**
- * Date-and-time as the rest of hisaabGuru shows it: 12-hour with am/pm.
+ * Date-and-time as the rest of HisaabGuru shows it: 12-hour with am/pm.
  *
  * `toLocaleString()` with no options follows the browser's locale, which gives a 24-hour
  * clock for en-GB and most of Europe. The zone stays the browser's own.

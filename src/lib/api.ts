@@ -1,5 +1,5 @@
 /**
- * Browser-side client for the hisaabGuru NestJS API.
+ * Browser-side client for the HisaabGuru NestJS API.
  *
  * Requests go straight from the browser to the API, so the API's `CORS_ORIGINS`
  * must include this app's origin. The JWT lives in localStorage rather than a
@@ -607,7 +607,7 @@ export type InvoiceSummary = {
 
 export type InvoicePage = { items: InvoiceSummary[]; nextCursor: string | null };
 
-/** hisaabGuru's own GST registration, printed as the seller. */
+/** HisaabGuru's own GST registration, printed as the seller. */
 export type BillingProfile = {
   legalName: string;
   gstin: string;

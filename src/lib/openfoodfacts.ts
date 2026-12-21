@@ -77,7 +77,7 @@ export type LookupOptions = {
  * Open*Facts asks every client to send an identifying User-Agent so they can
  * contact us if we misbehave. Unidentified clients get rate-limited harder.
  */
-const USER_AGENT = 'hisaabGuru-admin/1.0 (Web; +https://hisaabguru.app)';
+const USER_AGENT = 'HisaabGuru-admin/1.0 (Web; +https://hisaabguru.app)';
 
 // India subdomains. Same global database as `world.` — compared live on 2026-10-29
 // (Maggi, Nutella: identical records; foreign products still resolve) — so this

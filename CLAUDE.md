@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# hisaabGuru admin
+# HisaabGuru admin
 
 Next.js 16 web admin panel — global product catalog, shops, users, roles, subscription
 plans. Runs on **3100**. Talks to the NestJS API directly from the browser; no server of

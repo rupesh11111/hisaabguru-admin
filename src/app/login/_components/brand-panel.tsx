@@ -24,7 +24,7 @@ export function BrandMark({ light = false }: { light?: boolean }) {
       <span>
         <span
           className={`block text-lg leading-tight font-extrabold ${light ? 'text-white' : 'text-ink'}`}>
-          hisaabGuru
+          HisaabGuru
         </span>
         <span
           className={`block text-[11px] font-bold tracking-[0.14em] uppercase ${
@@ -78,7 +78,7 @@ export function BrandPanel() {
       </div>
 
       <p className="relative text-xs text-white/60">
-        © {new Date().getFullYear()} hisaabGuru · Restricted to authorised staff
+        © {new Date().getFullYear()} HisaabGuru · Restricted to authorised staff
       </p>
     </section>
   );

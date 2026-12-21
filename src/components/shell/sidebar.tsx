@@ -42,7 +42,7 @@ export function Sidebar({
         <img src="/logo.png" alt="" width={36} height={36} className="size-9 shrink-0 rounded-xl" />
         {collapsed ? null : (
           <span className="min-w-0">
-            <span className="block text-[15px] leading-tight font-extrabold">hisaabGuru</span>
+            <span className="block text-[15px] leading-tight font-extrabold">HisaabGuru</span>
             <span className="block text-[10.5px] font-bold tracking-wider uppercase opacity-70">
               Admin console
             </span>

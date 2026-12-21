@@ -33,7 +33,7 @@ export function ShopsView() {
         title="Shops"
         description={
           total === null ? (
-            'Every shop registered on hisaabGuru'
+            'Every shop registered on HisaabGuru'
           ) : (
             <>
               <span className="tnum">{nf.format(total)}</span> registered shop{total === 1 ? '' : 's'}

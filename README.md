@@ -1,6 +1,6 @@
-# hisaabGuru Admin
+# HisaabGuru Admin
 
-Web admin panel for hisaabGuru — global product catalog, shops, users, roles and
+Web admin panel for HisaabGuru — global product catalog, shops, users, roles and
 subscription plans. Talks to the NestJS API (`hisaabguru-backend`) directly from the
 browser; it has no server of its own beyond Next.js rendering.
 
@@ -18,7 +18,7 @@ npm run dev                    # http://localhost:3100
 ```
 
 Ports on this machine are crowded — 3000–3011 belong to unrelated `ek-ishwar` Docker
-services, and the hisaabGuru API itself runs on **8000** (`PORT` in the backend
+services, and the HisaabGuru API itself runs on **8000** (`PORT` in the backend
 `.env`). Hence 3100 here and `:8000/api/v1` as the API base.
 
 ### Backend must allow this origin

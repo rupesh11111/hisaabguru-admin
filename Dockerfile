@@ -1,4 +1,4 @@
-# Multi-stage production build for the hisaabGuru admin panel (Next.js).
+# Multi-stage production build for the HisaabGuru admin panel (Next.js).
 # Final image is a slim Alpine Node 24 carrying only the standalone server
 # output — no source, no dev deps, no full node_modules tree.
 #
