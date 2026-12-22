@@ -53,12 +53,16 @@ export function UserDetailView({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={user.name?.trim() || user.phoneNumber}
-        leading={<Avatar name={user.name} photoUrl={user.photoUrl} size="lg" />}
+        title={user.name?.trim() || user.billName?.trim() || user.phoneNumber}
+        leading={
+          <Avatar name={user.name?.trim() || user.billName} photoUrl={user.photoUrl} size="lg" />
+        }
         description={
           <>
             <BackLink /> ·{' '}
-            {user.name?.trim() ? <span className="tnum">{user.phoneNumber} · </span> : null}
+            {user.name?.trim() || user.billName?.trim() ? (
+              <span className="tnum">{user.phoneNumber} · </span>
+            ) : null}
             {subscription
               ? `${subscription.planLabel} · ${STATUS_LABEL[subscription.status] ?? subscription.status}`
               : 'No plan assigned'}
@@ -83,8 +87,20 @@ export function UserDetailView({ id }: { id: string }) {
         />
         <StatTile
           label="Expires"
-          value={subscription?.expiresAt ? fmtRelative(subscription.expiresAt) : subscription ? 'Never' : '—'}
-          hint={subscription?.expiresAt ? formatWhen(subscription.expiresAt) : subscription ? 'Lifetime' : undefined}
+          value={
+            subscription?.expiresAt
+              ? fmtRelative(subscription.expiresAt)
+              : subscription
+                ? 'Never'
+                : '—'
+          }
+          hint={
+            subscription?.expiresAt
+              ? formatWhen(subscription.expiresAt)
+              : subscription
+                ? 'Lifetime'
+                : undefined
+          }
           icon={<CalendarClock />}
         />
         <StatTile label="Shops owned" value={user.ownedShops.length} icon={<Store />} />
@@ -121,7 +137,14 @@ export function UserDetailView({ id }: { id: string }) {
                 {user.name?.trim() ? (
                   <span className="font-semibold">{user.name}</span>
                 ) : (
-                  <span className="italic text-muted">Not given</span>
+                  <span className="flex flex-col">
+                    <span className="italic text-muted">Not given</span>
+                    {user.billName?.trim() ? (
+                      <span className="text-xs text-muted">
+                        On their bills: <span className="text-ink">{user.billName}</span>
+                      </span>
+                    ) : null}
+                  </span>
                 )}
               </Fact>
               <Fact label="Phone">
@@ -129,7 +152,9 @@ export function UserDetailView({ id }: { id: string }) {
               </Fact>
               <Fact label="Email">
                 {user.email ? (
-                  <a href={`mailto:${user.email}`} className="break-all hover:text-brand-deep hover:underline">
+                  <a
+                    href={`mailto:${user.email}`}
+                    className="break-all hover:text-brand-deep hover:underline">
                     {user.email}
                   </a>
                 ) : (
@@ -153,7 +178,9 @@ export function UserDetailView({ id }: { id: string }) {
               </Fact>
               <Fact label="Last active">
                 {user.lastActiveAt ? (
-                  <span title={fmtDateTime(user.lastActiveAt)}>{fmtRelative(user.lastActiveAt)}</span>
+                  <span title={fmtDateTime(user.lastActiveAt)}>
+                    {fmtRelative(user.lastActiveAt)}
+                  </span>
                 ) : (
                   <span className="text-muted">Never</span>
                 )}
@@ -188,8 +215,10 @@ export function UserDetailView({ id }: { id: string }) {
                       name={user.referredBy.name}
                       sub={
                         <span className="tnum">
-                          <span className="group-hover:underline">{user.referredBy.phoneNumber}</span> ·{' '}
-                          {user.referredBy.status.toLowerCase()}
+                          <span className="group-hover:underline">
+                            {user.referredBy.phoneNumber}
+                          </span>{' '}
+                          · {user.referredBy.status.toLowerCase()}
                         </span>
                       }
                     />
@@ -200,7 +229,9 @@ export function UserDetailView({ id }: { id: string }) {
               </Fact>
               <Fact label="Free month">
                 {user.trialUsedAt ? (
-                  <span title={fmtDateTime(user.trialUsedAt)}>Used {fmtRelative(user.trialUsedAt)}</span>
+                  <span title={fmtDateTime(user.trialUsedAt)}>
+                    Used {fmtRelative(user.trialUsedAt)}
+                  </span>
                 ) : (
                   <span className="text-muted">Not used</span>
                 )}

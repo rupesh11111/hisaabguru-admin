@@ -9,7 +9,15 @@ import { useUrlState } from '@/lib/use-url-state';
 export const ROLE_TABS = ['all', 'admins', 'users'] as const;
 export const STATUSES = ['', 'ACTIVE', 'TRIAL', 'EXPIRED', 'CANCELLED'] as const;
 export const OWNERSHIP = ['', 'owner', 'member', 'none'] as const;
-export const SORTS = ['newest', 'active', 'name', 'phone', 'shops', 'memberships', 'expiry'] as const;
+export const SORTS = [
+  'newest',
+  'active',
+  'name',
+  'phone',
+  'shops',
+  'memberships',
+  'expiry',
+] as const;
 export const PAGE_SIZES = [25, 50, 100] as const;
 
 /** Everything that defines the list view. Lives in the URL (see useUrlState). */
@@ -39,7 +47,8 @@ const expiryKey = (u: UserListItem) => u.subscriptionExpiresAt ?? '9999';
 const activeKey = (u: UserListItem) => u.lastActiveAt ?? '';
 
 /** A user with no name sorts after every named one. */
-const nameKey = (u: UserListItem) => u.name?.trim().toLocaleLowerCase() || '\uffff';
+const nameKey = (u: UserListItem) =>
+  (u.name?.trim() || u.billName?.trim())?.toLocaleLowerCase() || '\uffff';
 
 const COMPARE: Record<string, (a: UserListItem, b: UserListItem) => number> = {
   newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
@@ -131,13 +140,9 @@ export function useUsersQuery() {
       if (view.role === 'users' && isAdmin(u)) return false;
       if (
         q &&
-        ![
-          u.phoneNumber,
-          u.platformRole,
-          u.name,
-          u.email,
-          u.primaryShop?.shopName,
-        ].some((field) => (field ?? '').toLowerCase().includes(q))
+        ![u.phoneNumber, u.platformRole, u.name, u.billName, u.email, u.primaryShop?.shopName].some(
+          (field) => (field ?? '').toLowerCase().includes(q),
+        )
       ) {
         return false;
       }

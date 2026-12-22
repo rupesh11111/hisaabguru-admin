@@ -383,6 +383,8 @@ export type UserListItem = PersonFields & {
   phoneNumber: string;
   /** First shop owned, else the first one joined. */
   primaryShop?: { id: string; shopName: string } | null;
+  /** What their own first shop prints on bills; shown only when `name` is blank. */
+  billName?: string | null;
   /** Null when the user row has no Role attached — the API models roles as optional. */
   platformRole: PlatformRole | null;
   subscriptionTier: SubscriptionTier;
@@ -425,6 +427,8 @@ export type UserDetail = Omit<UserListItem, 'memberships'> & {
     acceptedAt: string | null;
   }>;
   ownedShops: Array<{ id: string; shopName: string; city: string; createdAt: string }>;
+  /** What their own first shop prints on bills; shown only when `name` is blank. */
+  billName?: string | null;
 };
 
 // ----- Shops -----

@@ -65,19 +65,32 @@ export function Person({
   photoUrl,
   sub,
   size = 'sm',
+  billName,
 }: {
   name?: string | null;
   photoUrl?: string | null;
   sub?: ReactNode;
   size?: Size;
+  /** The name their shop prints on bills, shown (and marked so) when `name` is blank. */
+  billName?: string | null;
 }) {
-  const shown = name?.trim();
+  const own = name?.trim();
+  const fromBill = own ? undefined : billName?.trim();
+  const shown = own || fromBill;
   return (
     <span className="flex min-w-0 items-center gap-3">
       <Avatar name={shown} photoUrl={photoUrl} size={size} />
       <span className="block min-w-0">
-        <span className={cn('block truncate', shown ? 'font-semibold text-ink' : 'italic text-muted')}>
+        <span
+          className={cn('block truncate', shown ? 'font-semibold text-ink' : 'italic text-muted')}>
           {shown || 'No name'}
+          {fromBill ? (
+            <span
+              className="ml-1.5 text-[11px] font-normal text-muted"
+              title="They gave no name; this is what their shop prints on bills.">
+              on bills
+            </span>
+          ) : null}
         </span>
         {sub ? <span className="block truncate text-xs text-muted">{sub}</span> : null}
       </span>

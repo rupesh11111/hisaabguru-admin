@@ -22,6 +22,7 @@ export const userColumns: Column<UserListItem>[] = [
         className="group block max-w-64 hover:text-brand-deep">
         <Person
           name={u.name}
+          billName={u.billName}
           photoUrl={u.photoUrl}
           sub={<span className="tnum group-hover:underline">{u.phoneNumber}</span>}
         />
