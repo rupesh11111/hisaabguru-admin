@@ -4,10 +4,22 @@ import { Copy, EyeOff, X } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { Button, cn, useToast } from '@/components/ui';
+import { toCsv } from '@/lib/csv';
 import { fmtDateTime } from '@/lib/format';
 
 const MAX_INLINE = 80;
-const NUMERIC = new Set(['Int', 'BigInt', 'Float', 'Decimal', 'int2', 'int4', 'int8', 'float4', 'float8', 'numeric']);
+const NUMERIC = new Set([
+  'Int',
+  'BigInt',
+  'Float',
+  'Decimal',
+  'int2',
+  'int4',
+  'int8',
+  'float4',
+  'float8',
+  'numeric',
+]);
 
 export const isRedacted = (v: unknown) =>
   typeof v === 'object' &&
@@ -135,9 +147,13 @@ export function RowPanel({
         <dl className="flex-1 divide-y divide-line overflow-y-auto">
           {entries.map(([c, v], i) => {
             const pretty =
-              v !== null && typeof v === 'object' && !isRedacted(v) ? JSON.stringify(v, null, 2) : null;
+              v !== null && typeof v === 'object' && !isRedacted(v)
+                ? JSON.stringify(v, null, 2)
+                : null;
             return (
-              <div key={`${i}:${c}`} className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 px-5 py-2.5">
+              <div
+                key={`${i}:${c}`}
+                className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 px-5 py-2.5">
                 <dt className="font-mono text-xs font-semibold break-all text-muted">{c}</dt>
                 <dd className="min-w-0">
                   {pretty ? (
@@ -161,17 +177,17 @@ export function RowPanel({
   );
 }
 
-/** RFC 4180 CSV, downloaded in the browser. Each row is aligned with `headers`. */
+/** A CSV download in the browser (`lib/csv.ts`: formula-safe). Each row is aligned with `headers`. */
 export function downloadCsv(filename: string, headers: string[], rows: unknown[][]) {
-  const esc = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  const lines = [
-    headers.map(esc).join(','),
-    ...rows.map((r) => r.map((v) => (v === null || v === undefined ? '' : esc(cellText(v)))).join(',')),
-  ];
-  const url = URL.createObjectURL(
-    // The BOM makes Excel read the file as UTF-8 (Hindi names, ₹).
-    new Blob([`﻿${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8' }),
+  const csv = toCsv(
+    headers,
+    rows.map((r) =>
+      r.map((v) =>
+        v === null || v === undefined ? null : typeof v === 'number' ? v : cellText(v),
+      ),
+    ),
   );
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
