@@ -730,3 +730,183 @@ export type SqlResult = {
   maxRows: number;
   durationMs: number;
 };
+
+// ----- A shop's own business (admin, read-only) -----
+
+/**
+ * Shop money is `Decimal(12,2)` rupees in the API, sent as a number or a numeric string:
+ * never paise. Show it only through `rupees()` in `lib/money.ts`.
+ */
+export type ShopMoney = number | string;
+
+export type ShopPage<T, S = never> = {
+  items: T[];
+  nextCursor: string | null;
+  /** Only on the first page: totals over everything the filter matches. */
+  summary?: S;
+};
+
+export type ShopBillLine = {
+  id: string;
+  itemName: string;
+  quantity: number;
+  unit: string | null;
+  packCount: number | null;
+  packName: string | null;
+  unitPrice: ShopMoney;
+  unitBuyingPrice: ShopMoney | null;
+  lineTotal: ShopMoney;
+  lineProfit: ShopMoney | null;
+  mrp: ShopMoney | null;
+  discountShare: ShopMoney;
+  gstRate: ShopMoney | null;
+  hsn: string | null;
+  batchNo: string | null;
+  serials: string[];
+};
+
+export type ShopBill = {
+  id: string;
+  number: number;
+  numberPrefix: string;
+  customerName: string;
+  customerId: string | null;
+  paymentMethod: 'CASH' | 'UPI' | 'CREDIT';
+  total: ShopMoney;
+  totalItems: number;
+  profit: ShopMoney | null;
+  discount: ShopMoney;
+  paidAtSale: ShopMoney;
+  createdAt: string;
+  cancelledAt: string | null;
+  gstScheme: 'NONE' | 'REGULAR' | 'COMPOSITION';
+  buyerGstin: string | null;
+  taxable: ShopMoney;
+  cgst: ShopMoney;
+  sgst: ShopMoney;
+  igst: ShopMoney;
+  items: ShopBillLine[];
+  returns?: Array<{
+    id: string;
+    number: number;
+    numberPrefix: string;
+    createdAt: string;
+    total: ShopMoney;
+    refundMethod: string;
+  }>;
+};
+
+export type ShopCustomer = {
+  id: string;
+  name: string;
+  phoneNumber: string | null;
+  gstin: string | null;
+  outstandingBalance: number;
+  createdAt: string;
+};
+
+export type ShopLedgerEntry = {
+  id: string;
+  type: 'CREDIT_GIVEN' | 'REPAYMENT';
+  amount: ShopMoney;
+  notes: string | null;
+  entryDate: string;
+  paymentMode: 'CASH' | 'UPI' | null;
+  billId: string | null;
+};
+
+export type ShopItem = {
+  id: string;
+  name: string;
+  category: string;
+  unit: string;
+  stockQuantity: number;
+  lowStockThreshold: number;
+  sellingPrice: ShopMoney;
+  buyingPrice: ShopMoney | null;
+  mrp: ShopMoney | null;
+  barcodes: string[];
+};
+
+export type ShopSupplier = {
+  id: string;
+  name: string;
+  phoneNumber: string | null;
+  gstin: string | null;
+  balance: number;
+};
+
+export type ShopSupplierEntry = {
+  kind: 'PURCHASE' | 'PAYMENT' | 'RETURN';
+  id: string;
+  at: string;
+  amount: number;
+  paid?: number;
+  paymentMode?: 'CASH' | 'UPI' | null;
+  totalItems?: number;
+  quantity?: number;
+  itemName?: string | null;
+  note: string | null;
+};
+
+export type ShopPurchase = {
+  id: string;
+  purchaseDate: string;
+  totalAmount: ShopMoney;
+  amountPaid: ShopMoney;
+  totalItems: number;
+  invoiceNo: string | null;
+  paymentMode: 'CASH' | 'UPI' | null;
+  supplier: { id: string; name: string } | null;
+};
+
+export type ShopExpense = {
+  id: string;
+  category: string;
+  amount: ShopMoney;
+  paymentMode: 'CASH' | 'UPI';
+  note: string | null;
+  spentOn: string;
+};
+
+export type DayBookEntry = {
+  kind:
+    | 'SALE'
+    | 'RETURN'
+    | 'REPAYMENT'
+    | 'PURCHASE'
+    | 'SUPPLIER_PAYMENT'
+    | 'EXPENSE'
+    | 'CASH_IN'
+    | 'CASH_OUT';
+  id: string;
+  at: string;
+  amount: number;
+  paid: number;
+  mode: string | null;
+  party: string | null;
+  category: string | null;
+  note: string | null;
+  cashEffect: number;
+};
+
+export type CashBook = {
+  hasAnchor: boolean;
+  opening: number;
+  flow: {
+    in: { sales: number; repayments: number; ownerIn: number; total: number };
+    out: {
+      expenses: number;
+      purchases: number;
+      supplierPayments: number;
+      ownerOut: number;
+      returns: number;
+      total: number;
+    };
+    net: number;
+  };
+  expectedClosing: number;
+  counted: number | null;
+  difference: number | null;
+  closingNote: string | null;
+};

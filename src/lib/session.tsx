@@ -97,3 +97,8 @@ export function useSession(): SessionContextValue {
   if (!ctx) throw new Error('useSession must be used inside <SessionProvider>');
   return ctx;
 }
+
+/** May open a shop's own bills, customers, stock and books (`shops:data`, on no role). */
+export function canSeeShopData(user: CurrentUser | null | undefined): boolean {
+  return Boolean(user?.permissions.includes('*') || user?.permissions.includes('shops:data'));
+}

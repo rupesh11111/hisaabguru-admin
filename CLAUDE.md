@@ -65,6 +65,9 @@ optional in `lib/types.ts` because an older API leaves them out.
 Platform money is integer paise from the API, INR only: show it only through `lib/money.ts`
 `inr()` and read typed rupees only through `parseRupees()` (no `/100`, `Number()` or `currency`).
 `lib/api.ts` folds the API's `…Paise` field aliases into the old names, so pages see one name.
+Shop money (a shop's bills, khata, stock, books) is **rupees**, not paise: show it through `rupees()`, never `inr()`.
+The shop page's data tabs (`shops/_components/data/`) are read-only by decision: add no edit button there. A keyset
+list with "Load more" uses `lib/use-cursor-pages.ts`; a detail beside a list opens in `SidePanel`.
 
 Error wording lives in `lib/api-errors.ts` alone: `request()` builds every `ApiError`
 message there as lines (headline, server's words, what to check, `Request: METHOD path ·

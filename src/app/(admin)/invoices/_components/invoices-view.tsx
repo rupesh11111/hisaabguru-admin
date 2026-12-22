@@ -17,10 +17,11 @@ import {
   Th,
   useToast,
 } from '@/components/ui';
-import { invoicesApi, type InvoiceSummary } from '@/lib/api';
+import { invoicesApi } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { inr } from '@/lib/money';
 import { isSuperAdmin, useSession } from '@/lib/session';
+import { useCursorPages } from '@/lib/use-cursor-pages';
 import { useFetch } from '@/lib/use-fetch';
 import { useUrlSearch } from '@/lib/use-url-search';
 
@@ -37,27 +38,12 @@ export function InvoicesView() {
   // The box updates at once; the query (and the request) follows after a pause.
   const [q, setQ] = useState('');
   const [search, setSearch] = useUrlSearch(q, setQ);
-  // Pages loaded past the first, for "Load more"; reset whenever the search changes.
-  const [more, setMore] = useState<{ q: string; items: InvoiceSummary[]; cursor: string | null } | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const first = useFetch(`invoices:${q}`, () => invoicesApi.page(q), 'Could not load invoices');
-
-  const extra = more?.q === q ? more : null;
-  const rows = first.data ? [...first.data.items, ...(extra?.items ?? [])] : null;
-  const cursor = extra ? extra.cursor : (first.data?.nextCursor ?? null);
-
-  const loadMore = async () => {
-    if (!cursor) return;
-    setLoadingMore(true);
-    try {
-      const page = await invoicesApi.page(q, cursor);
-      setMore({ q, items: [...(extra?.items ?? []), ...page.items], cursor: page.nextCursor });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not load');
-    } finally {
-      setLoadingMore(false);
-    }
-  };
+  const list = useCursorPages(
+    `invoices:${q}`,
+    (cursor) => invoicesApi.page(q, cursor),
+    'Could not load invoices',
+  );
+  const rows = list.rows;
 
   const print = (id: string) => {
     printHtml(() => invoicesApi.document(id)).catch((err: unknown) =>
@@ -84,19 +70,24 @@ export function InvoicesView() {
           canEdit={isSuper}
           onSaved={() => {
             profile.reload();
-            first.reload();
+            list.reload();
           }}
         />
       ) : null}
 
       <Card
         title="Issued documents"
-        actions={<SearchInput value={search} onChange={setSearch} placeholder="Number, phone or name" />}>
-        {first.error ? <ErrorNote message={first.error} /> : null}
-        {first.loading && rows === null ? (
+        actions={
+          <SearchInput value={search} onChange={setSearch} placeholder="Number, phone or name" />
+        }>
+        {list.error ? <ErrorNote message={list.error} /> : null}
+        {list.loading ? (
           <Skeleton className="h-40" />
         ) : rows && rows.length === 0 ? (
-          <EmptyState title="No invoices yet" description="They appear here as plan payments come in." />
+          <EmptyState
+            title="No invoices yet"
+            description="They appear here as plan payments come in."
+          />
         ) : rows ? (
           <>
             <Table>
@@ -115,7 +106,9 @@ export function InvoicesView() {
                   <tr key={r.id}>
                     <Td>
                       <span className="font-mono font-semibold">{r.number}</span>{' '}
-                      {r.kind === 'CREDIT_NOTE' ? <Badge tone="danger" label="Credit note" /> : null}
+                      {r.kind === 'CREDIT_NOTE' ? (
+                        <Badge tone="danger" label="Credit note" />
+                      ) : null}
                     </Td>
                     <Td>{fmtDateTime(r.issuedAt)}</Td>
                     <Td>
@@ -135,9 +128,12 @@ export function InvoicesView() {
                 ))}
               </tbody>
             </Table>
-            {cursor ? (
+            {list.hasMore ? (
               <div className="mt-8 flex justify-center">
-                <Button variant="secondary" loading={loadingMore} onClick={() => void loadMore()}>
+                <Button
+                  variant="secondary"
+                  loading={list.loadingMore}
+                  onClick={() => void list.loadMore()}>
                   Load more
                 </Button>
               </div>

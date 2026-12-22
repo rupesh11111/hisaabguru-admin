@@ -70,3 +70,15 @@ export function parseRupees(
   const rupees = `${paise < 0 ? '-' : ''}${digits}${fracPart ? `.${fracPart}` : ''}`;
   return { ok: true, rupees, paise };
 }
+
+/**
+ * Shop money: a shop's bills, udhaar, stock and books are rupees (`Decimal(12,2)`) in the
+ * API, sent as a number or a numeric string. Never pass it to `inr()`, which takes paise.
+ * '₹1,250', '₹249.50', '-₹80'; anything that is not a number shows '—'.
+ */
+export function rupees(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return '—';
+  return inr(Math.round(n * 100));
+}

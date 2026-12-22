@@ -12,6 +12,7 @@ export { ConfirmDialog, ErrorNote, Notice, ToastProvider, useToast } from './fee
 export { Checkbox, Input, SearchInput, Select, Switch, Textarea } from './input';
 export { DropdownMenu, FilterSelect, type MenuItem } from './menu';
 export { Pagination } from './pagination';
+export { SidePanel } from './side-panel';
 export { PhotoViewer } from './photo-viewer';
 export { Skeleton, Spinner } from './spinner';
 export {

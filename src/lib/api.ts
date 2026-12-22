@@ -47,6 +47,19 @@ import type {
   UserListItem,
   UserSubscription,
 } from './types';
+import type {
+  CashBook,
+  DayBookEntry,
+  ShopBill,
+  ShopCustomer,
+  ShopExpense,
+  ShopItem,
+  ShopLedgerEntry,
+  ShopPage,
+  ShopPurchase,
+  ShopSupplier,
+  ShopSupplierEntry,
+} from './types';
 import { describeFailure } from './api-errors';
 
 const BASE_URL =
@@ -639,6 +652,53 @@ export const invoicesApi = {
   profile: () => request<BillingProfile | null>('/admin/billing-profile'),
   saveProfile: (input: BillingProfileInput) =>
     request<BillingProfile>('/admin/billing-profile', { method: 'PUT', body: input }),
+};
+
+// ----- A shop's own business (read-only, `shops:data`) -----
+
+type PageQuery = Record<string, string | number | undefined>;
+
+/** Drops blank filters, so the API gets only what was chosen. One value per filter here. */
+function listQuery(query: PageQuery & { [key: string]: unknown }): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(query)) {
+    if (v === undefined || v === '') continue;
+    out[k] = String(v);
+  }
+  return out;
+}
+
+const shopPage =
+  <T, S = never>(list: string) =>
+  (shopId: string, query: PageQuery = {}, cursor?: string) =>
+    request<ShopPage<T, S>>(`/admin/shops/${shopId}/${list}`, {
+      query: { ...listQuery(query), cursor },
+    });
+
+export const shopDataApi = {
+  bills: shopPage<ShopBill, { count: number; revenue: number; profit: number | null }>('bills/page'),
+  bill: (shopId: string, billId: string) =>
+    request<ShopBill>(`/admin/shops/${shopId}/bills/${billId}`),
+  customers: shopPage<ShopCustomer, { count: number; outstanding: number; dueCount: number }>(
+    'customers/page',
+  ),
+  customerKhata: (shopId: string, customerId: string, cursor?: string) =>
+    request<ShopPage<ShopLedgerEntry, ShopCustomer & { entries: number }>>(
+      `/admin/shops/${shopId}/customers/${customerId}/ledger/page`,
+      { query: { cursor } },
+    ),
+  inventory: shopPage<ShopItem>('inventory/page'),
+  suppliers: shopPage<ShopSupplier, { count: number; owed: number }>('suppliers/page'),
+  supplierKhata: (shopId: string, supplierId: string, cursor?: string) =>
+    request<ShopPage<ShopSupplierEntry, ShopSupplier>>(
+      `/admin/shops/${shopId}/suppliers/${supplierId}/ledger/page`,
+      { query: { cursor } },
+    ),
+  purchases: shopPage<ShopPurchase, { count: number; total: number }>('purchases/page'),
+  expenses: shopPage<ShopExpense, { from: string; to: string; total: number }>('expenses/page'),
+  dayBook: shopPage<DayBookEntry, { date: string; sales: number; cashBook: CashBook }>(
+    'day-book/page',
+  ),
 };
 
 // ----- App releases -----

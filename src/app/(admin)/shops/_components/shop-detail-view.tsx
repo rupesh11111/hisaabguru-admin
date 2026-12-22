@@ -21,10 +21,11 @@ import {
 } from '@/components/ui';
 import { adminApi } from '@/lib/api';
 import { fmtDateTime, fmtLanguage, fmtRelative } from '@/lib/format';
-import { useSession } from '@/lib/session';
+import { canSeeShopData, useSession } from '@/lib/session';
 import type { ShopDetail } from '@/lib/types';
 
 import { ShopMembersCard } from './shop-members-card';
+import { ShopTabs } from './shop-tabs';
 
 const nf = new Intl.NumberFormat('en-IN');
 
@@ -36,7 +37,10 @@ export function ShopDetailView({ id }: { id: string }) {
   // Each settled response remembers which shop it answered, so "loading" is derived:
   // nothing settled yet for this id.
   const [loaded, setLoaded] = useState<{ id: string; shop: ShopDetail } | null>(null);
-  const [failure, setFailure] = useState<{ id: string; message: string } | null>(null);
+  const [failure, setFailure] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -49,7 +53,10 @@ export function ShopDetailView({ id }: { id: string }) {
       })
       .catch((err: unknown) => {
         if (live) {
-          setFailure({ id, message: err instanceof Error ? err.message : 'Could not load the shop' });
+          setFailure({
+            id,
+            message: err instanceof Error ? err.message : 'Could not load the shop',
+          });
         }
       });
     return () => {
@@ -61,6 +68,7 @@ export function ShopDetailView({ id }: { id: string }) {
   const error = failure?.id === id ? failure.message : null;
 
   const isSuper = state.status === 'authenticated' && state.user.platformRole === 'SUPER_ADMIN';
+  const seesData = state.status === 'authenticated' && canSeeShopData(state.user);
 
   const remove = async () => {
     setDeleting(true);
@@ -86,7 +94,11 @@ export function ShopDetailView({ id }: { id: string }) {
     );
   }
 
-  const address = [shop.addressLine, shop.area, [shop.state, shop.pincode].filter(Boolean).join(' ')]
+  const address = [
+    shop.addressLine,
+    shop.area,
+    [shop.state, shop.pincode].filter(Boolean).join(' '),
+  ]
     .filter(Boolean)
     .join(', ');
   const hasMap = shop.latitude != null && shop.longitude != null;
@@ -117,90 +129,118 @@ export function ShopDetailView({ id }: { id: string }) {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Bills" value={nf.format(shop.counts.bills)} icon={<Receipt />} />
-        <StatTile label="Inventory" value={nf.format(shop.counts.inventory)} icon={<Package />} />
-        <StatTile label="Customers" value={nf.format(shop.counts.customers)} icon={<Users />} />
-        <StatTile label="Suppliers" value={nf.format(shop.counts.suppliers)} icon={<Truck />} />
-      </div>
+      <ShopTabs
+        shop={shop}
+        canSeeData={seesData}
+        overview={
+          <div className="flex flex-col gap-6">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <StatTile label="Bills" value={nf.format(shop.counts.bills)} icon={<Receipt />} />
+              <StatTile
+                label="Inventory"
+                value={nf.format(shop.counts.inventory)}
+                icon={<Package />}
+              />
+              <StatTile
+                label="Customers"
+                value={nf.format(shop.counts.customers)}
+                icon={<Users />}
+              />
+              <StatTile
+                label="Suppliers"
+                value={nf.format(shop.counts.suppliers)}
+                icon={<Truck />}
+              />
+            </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
-          <ShopMembersCard members={shop.memberships} />
-        </div>
+            <div className="grid items-start gap-6 lg:grid-cols-3">
+              <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+                <ShopMembersCard members={shop.memberships} />
+              </div>
 
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card title="Details">
-            <dl className="flex flex-col gap-3 text-sm">
-              <Fact label="Owner">
-                {shop.owner ? (
-                  <Link
-                    href={`/users/${shop.owner.id}`}
-                    className="group block hover:text-brand-deep">
-                    <Person
-                      name={shop.owner.name}
-                      photoUrl={shop.owner.photoUrl}
-                      sub={<span className="tnum group-hover:underline">{shop.owner.phoneNumber}</span>}
-                    />
-                  </Link>
-                ) : (
-                  <span className="text-muted">No owner account</span>
-                )}
-              </Fact>
-              <Fact label="Name on bills">{shop.ownerName || '—'}</Fact>
-              <Fact label="Type">{shop.shopType?.label ?? '—'}</Fact>
-              <Fact label="GST">
-                {shop.gstScheme === undefined ? (
-                  '—'
-                ) : (
-                  <span className="flex flex-col gap-0.5">
-                    <Badge
-                      label={GST_LABEL[shop.gstScheme] ?? shop.gstScheme}
-                      tone={shop.gstScheme === 'NONE' ? 'neutral' : 'ok'}
-                    />
-                    {shop.gstin ? <span className="font-mono text-xs">{shop.gstin}</span> : null}
-                  </span>
-                )}
-              </Fact>
-              <Fact label="Bill language">{fmtLanguage(shop.billLanguage)}</Fact>
-              {shop.billPrefix ? (
-                <Fact label="Bill prefix">
-                  <span className="font-mono text-xs">{shop.billPrefix}</span>
-                </Fact>
-              ) : null}
-              <Fact label="Last bill">
-                {shop.lastBillAt ? (
-                  <span title={fmtDateTime(shop.lastBillAt)}>{fmtRelative(shop.lastBillAt)}</span>
-                ) : (
-                  <span className="text-muted">No bills yet</span>
-                )}
-              </Fact>
-              <Fact label="City">{shop.city || '—'}</Fact>
-              <Fact label="Address">{address || '—'}</Fact>
-              <Fact label="UPI ID">
-                {shop.upiId ? <span className="font-mono text-xs">{shop.upiId}</span> : '—'}
-              </Fact>
-              <Fact label="Created">{fmtDateTime(shop.createdAt)}</Fact>
-              <Fact label="Shop ID">
-                <span className="font-mono text-xs break-all text-muted">{shop.id}</span>
-              </Fact>
-            </dl>
-          </Card>
+              <div className="flex min-w-0 flex-col gap-6">
+                <Card title="Details">
+                  <dl className="flex flex-col gap-3 text-sm">
+                    <Fact label="Owner">
+                      {shop.owner ? (
+                        <Link
+                          href={`/users/${shop.owner.id}`}
+                          className="group block hover:text-brand-deep">
+                          <Person
+                            name={shop.owner.name}
+                            photoUrl={shop.owner.photoUrl}
+                            sub={
+                              <span className="tnum group-hover:underline">
+                                {shop.owner.phoneNumber}
+                              </span>
+                            }
+                          />
+                        </Link>
+                      ) : (
+                        <span className="text-muted">No owner account</span>
+                      )}
+                    </Fact>
+                    <Fact label="Name on bills">{shop.ownerName || '—'}</Fact>
+                    <Fact label="Type">{shop.shopType?.label ?? '—'}</Fact>
+                    <Fact label="GST">
+                      {shop.gstScheme === undefined ? (
+                        '—'
+                      ) : (
+                        <span className="flex flex-col items-start gap-0.5">
+                          <Badge
+                            label={GST_LABEL[shop.gstScheme] ?? shop.gstScheme}
+                            tone={shop.gstScheme === 'NONE' ? 'neutral' : 'ok'}
+                          />
+                          {shop.gstin ? (
+                            <span className="font-mono text-xs">{shop.gstin}</span>
+                          ) : null}
+                        </span>
+                      )}
+                    </Fact>
+                    <Fact label="Bill language">{fmtLanguage(shop.billLanguage)}</Fact>
+                    {shop.billPrefix ? (
+                      <Fact label="Bill prefix">
+                        <span className="font-mono text-xs">{shop.billPrefix}</span>
+                      </Fact>
+                    ) : null}
+                    <Fact label="Last bill">
+                      {shop.lastBillAt ? (
+                        <span title={fmtDateTime(shop.lastBillAt)}>
+                          {fmtRelative(shop.lastBillAt)}
+                        </span>
+                      ) : (
+                        <span className="text-muted">No bills yet</span>
+                      )}
+                    </Fact>
+                    <Fact label="City">{shop.city || '—'}</Fact>
+                    <Fact label="Address">{address || '—'}</Fact>
+                    <Fact label="UPI ID">
+                      {shop.upiId ? <span className="font-mono text-xs">{shop.upiId}</span> : '—'}
+                    </Fact>
+                    <Fact label="Created">{fmtDateTime(shop.createdAt)}</Fact>
+                    <Fact label="Shop ID">
+                      <span className="font-mono text-xs break-all text-muted">{shop.id}</span>
+                    </Fact>
+                  </dl>
+                </Card>
 
-          <Card
-            title="Danger zone"
-            subtitle="Deleting a shop also cascades to its bills, inventory and customers.">
-            {isSuper ? (
-              <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-                <Trash2 />
-                Delete shop
-              </Button>
-            ) : (
-              <p className="text-sm text-muted">Only a SUPER_ADMIN can delete a shop.</p>
-            )}
-          </Card>
-        </div>
-      </div>
+                <Card
+                  title="Danger zone"
+                  subtitle="Deleting a shop also cascades to its bills, inventory and customers.">
+                  {isSuper ? (
+                    <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                      <Trash2 />
+                      Delete shop
+                    </Button>
+                  ) : (
+                    <p className="text-sm text-muted">Only a SUPER_ADMIN can delete a shop.</p>
+                  )}
+                </Card>
+              </div>
+            </div>
+          </div>
+        }
+      />
 
       <ConfirmDialog
         open={confirmDelete}
