@@ -61,7 +61,7 @@ List pages use `DataTable` and keep tab/search/filters/sort/page in the URL thro
 A person is shown only through `Person`/`Avatar` (`components/ui/avatar.tsx`): name over phone, a muted
 "No name" when they gave none (the app makes the name optional), never the phone alone. Person fields are
 optional in `lib/types.ts` because an older API leaves them out.
-Most people never fill `User.name`, so a blank one falls back to `billName` (their own first shop's `ownerName`,
+Most people never fill `User.name`, so a blank one falls back to `billName` (their oldest own shop's non-blank `ownerName`,
 marked "on bills"); never a joined shop's, which is its owner's name.
 
 Platform money is integer paise from the API, INR only: show it only through `lib/money.ts`
