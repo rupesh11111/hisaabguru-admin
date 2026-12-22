@@ -58,6 +58,10 @@ List pages use `DataTable` and keep tab/search/filters/sort/page in the URL thro
 `lib/use-fetch.ts` (load + reload, old data kept while refreshing) and
 `lib/use-url-search.ts` (debounced search box bound to a URL value) already do this.
 
+A person is shown only through `Person`/`Avatar` (`components/ui/avatar.tsx`): name over phone, a muted
+"No name" when they gave none (the app makes the name optional), never the phone alone. Person fields are
+optional in `lib/types.ts` because an older API leaves them out.
+
 Platform money is integer paise from the API, INR only: show it only through `lib/money.ts`
 `inr()` and read typed rupees only through `parseRupees()` (no `/100`, `Number()` or `currency`).
 `lib/api.ts` folds the API's `…Paise` field aliases into the old names, so pages see one name.

@@ -3,7 +3,7 @@
 import { Ban } from 'lucide-react';
 import Link from 'next/link';
 
-import { Badge, Button, type BadgeTone, type Column } from '@/components/ui';
+import { Badge, Button, Person, type BadgeTone, type Column } from '@/components/ui';
 import type { AdminReferral, ReferralStatus } from '@/lib/api';
 import { fmtDateTime, fmtRelative } from '@/lib/format';
 
@@ -22,34 +22,40 @@ export function referralColumns(onReject: (r: AdminReferral) => void): Column<Ad
       key: 'referrer',
       header: 'Referrer',
       cell: (r) => (
-        <span className="block">
-          <Link
-            href={`/users/${r.referrer.id}`}
-            onClick={stop}
-            className="tnum font-semibold text-ink hover:text-brand-deep hover:underline">
-            {r.referrer.phoneNumber}
-          </Link>
-          <span className="tnum mt-0.5 block font-mono text-xs text-muted">
-            {r.code} · {r.source === 'LINK' ? 'Link' : 'Manual'}
-          </span>
-        </span>
+        <Link
+          href={`/users/${r.referrer.id}`}
+          onClick={stop}
+          className="group block max-w-64 hover:text-brand-deep">
+          <Person
+            name={r.referrer.name}
+            sub={
+              <span className="tnum">
+                <span className="group-hover:underline">{r.referrer.phoneNumber}</span> ·{' '}
+                <span className="font-mono">{r.code}</span> · {r.source === 'LINK' ? 'Link' : 'Manual'}
+              </span>
+            }
+          />
+        </Link>
       ),
     },
     {
       key: 'referee',
       header: 'New shopkeeper',
       cell: (r) => (
-        <span className="block">
-          <Link
-            href={`/users/${r.referee.id}`}
-            onClick={stop}
-            className="tnum text-ink hover:text-brand-deep hover:underline">
-            {r.referee.phoneNumber}
-          </Link>
-          <span className="mt-0.5 block text-xs text-muted" title={fmtDateTime(r.referee.createdAt)}>
-            Joined {fmtRelative(r.referee.createdAt)}
-          </span>
-        </span>
+        <Link
+          href={`/users/${r.referee.id}`}
+          onClick={stop}
+          className="group block max-w-64 hover:text-brand-deep">
+          <Person
+            name={r.referee.name}
+            sub={
+              <span className="tnum" title={fmtDateTime(r.referee.createdAt)}>
+                <span className="group-hover:underline">{r.referee.phoneNumber}</span> · joined{' '}
+                {fmtRelative(r.referee.createdAt)}
+              </span>
+            }
+          />
+        </Link>
       ),
     },
     {

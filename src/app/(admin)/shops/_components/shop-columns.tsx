@@ -38,7 +38,8 @@ export const shopColumns: Column<ShopListItem>[] = [
     hideBelow: 'md',
     cell: (s) => (
       <span className="block max-w-52">
-        <span className="block truncate text-ink">{s.ownerName}</span>
+        {/* The account's own name first; the shop's ownerName is what its bills print. */}
+        <span className="block truncate text-ink">{s.owner?.name?.trim() || s.ownerName}</span>
         {s.owner ? (
           <Link
             href={`/users/${s.owner.id}`}
@@ -51,6 +52,20 @@ export const shopColumns: Column<ShopListItem>[] = [
         )}
       </span>
     ),
+  },
+  {
+    key: 'lastBill',
+    header: 'Last bill',
+    hideBelow: 'lg',
+    width: 'w-32',
+    cell: (s) =>
+      s.lastBillAt ? (
+        <span className="whitespace-nowrap text-ink" title={fmtDateTime(s.lastBillAt)}>
+          {fmtRelative(s.lastBillAt)}
+        </span>
+      ) : (
+        <span className="text-muted">—</span>
+      ),
   },
   {
     key: 'members',

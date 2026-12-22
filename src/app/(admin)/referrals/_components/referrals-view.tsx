@@ -83,6 +83,8 @@ export function ReferralsView() {
         (!q ||
           r.referrer.phoneNumber.includes(q) ||
           r.referee.phoneNumber.includes(q) ||
+          (r.referrer.name ?? '').toLowerCase().includes(q) ||
+          (r.referee.name ?? '').toLowerCase().includes(q) ||
           r.code.toLowerCase().includes(q)),
     );
     if (view.sort === 'window') {
@@ -170,7 +172,7 @@ export function ReferralsView() {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Search phone number or referral code"
+            placeholder="Name, phone number or referral code"
             className="lg:max-w-sm lg:flex-1"
           />
           <div className="flex flex-wrap items-center gap-2">

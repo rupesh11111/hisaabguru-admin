@@ -38,3 +38,15 @@ export function fmtDateTime(iso: string | Date | null | undefined): string {
   if (Number.isNaN(d.getTime())) return '—';
   return DATE_TIME.format(d);
 }
+
+const LANGUAGES: Record<string, string> = {
+  en: 'English',
+  hi: 'Hindi',
+  'hi-Latn': 'Hinglish',
+};
+
+/** The app's language codes in words; an unknown code is shown as it is. */
+export function fmtLanguage(code: string | null | undefined): string {
+  if (!code) return '—';
+  return LANGUAGES[code] ?? code;
+}

@@ -4,7 +4,7 @@ import { Users } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { Badge, Card, DataTable, EmptyState, type Column } from '@/components/ui';
+import { Badge, Card, DataTable, EmptyState, Person, type Column } from '@/components/ui';
 import { fmtDateTime, fmtRelative } from '@/lib/format';
 import type { ShopDetail } from '@/lib/types';
 
@@ -12,14 +12,18 @@ type Member = ShopDetail['memberships'][number];
 
 const columns: Column<Member>[] = [
   {
-    key: 'phone',
-    header: 'Phone',
+    key: 'member',
+    header: 'Member',
     cell: (m) => (
       <Link
         href={`/users/${m.userId}`}
         onClick={(e) => e.stopPropagation()}
-        className="tnum font-semibold text-ink hover:text-brand-deep hover:underline">
-        {m.phoneNumber}
+        className="group block max-w-64 hover:text-brand-deep">
+        <Person
+          name={m.name}
+          photoUrl={m.photoUrl}
+          sub={<span className="tnum group-hover:underline">{m.phoneNumber}</span>}
+        />
       </Link>
     ),
   },

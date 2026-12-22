@@ -355,9 +355,34 @@ export type ShopTypeInput = Partial<Omit<ShopType, 'key' | 'archivedAt' | 'shops
 
 // ----- Users -----
 
-export type UserListItem = {
+/**
+ * Who a person is. Optional because an API older than these fields leaves them out;
+ * `name` and `email` are also optional in the app itself.
+ */
+export type PersonFields = {
+  name?: string | null;
+  email?: string | null;
+  photoUrl?: string | null;
+  /** `en`, `hi` or `hi-Latn` (Hinglish). */
+  language?: string;
+  /** Last sign-in or app open; null when not seen since the field existed. */
+  lastActiveAt?: string | null;
+  hasPassword?: boolean;
+};
+
+/** An owner or member as the shop pages show them. */
+export type PersonRef = {
   id: string;
   phoneNumber: string;
+  name?: string | null;
+  photoUrl?: string | null;
+};
+
+export type UserListItem = PersonFields & {
+  id: string;
+  phoneNumber: string;
+  /** First shop owned, else the first one joined. */
+  primaryShop?: { id: string; shopName: string } | null;
   /** Null when the user row has no Role attached — the API models roles as optional. */
   platformRole: PlatformRole | null;
   subscriptionTier: SubscriptionTier;
@@ -370,6 +395,25 @@ export type UserListItem = {
 
 export type UserDetail = Omit<UserListItem, 'memberships'> & {
   defaultShopId: string | null;
+  referralCode?: string | null;
+  /** Who brought this user in, when they came through a referral. */
+  referredBy?: {
+    id: string;
+    phoneNumber: string;
+    name?: string | null;
+    code: string;
+    status: string;
+    claimedAt: string;
+  } | null;
+  /** Printed on their plan invoices. */
+  billingName?: string | null;
+  billingGstin?: string | null;
+  /** When the one free autopay month was taken. */
+  trialUsedAt?: string | null;
+  /** Set only while password sign-in is locked after wrong tries; OTP still works. */
+  passwordLockedUntil?: string | null;
+  /** Phones that registered for push; the token itself is never sent. */
+  devices?: Array<{ platform: 'ANDROID' | 'IOS' | string; lastSeenAt: string }>;
   memberships: Array<{
     id: string;
     shopId: string;
@@ -390,12 +434,14 @@ export type ShopListItem = {
   shopName: string;
   ownerName: string;
   city: string;
-  owner: { id: string; phoneNumber: string } | null;
+  owner: PersonRef | null;
   /** Absent from an older API. */
   shopType?: { key: string; label: string };
   members: number;
   bills: number;
   items: number;
+  /** Newest bill that was not cancelled; absent from an older API. */
+  lastBillAt?: string | null;
   createdAt: string;
 };
 
@@ -412,13 +458,24 @@ export type ShopDetail = {
   latitude?: number | null;
   longitude?: number | null;
   upiId: string | null;
-  owner: { id: string; phoneNumber: string } | null;
+  owner: PersonRef | null;
+  /** The fields below are absent from an older API. */
+  shopType?: { key: string; label: string };
+  gstScheme?: 'NONE' | 'COMPOSITION' | 'REGULAR' | string;
+  gstin?: string | null;
+  billLanguage?: string;
+  billPrefix?: string;
+  coverPhotoUrl?: string | null;
+  timezone?: string;
+  lastBillAt?: string | null;
   createdAt: string;
   counts: { bills: number; inventory: number; customers: number; suppliers: number };
   memberships: Array<{
     id: string;
     userId: string;
     phoneNumber: string;
+    name?: string | null;
+    photoUrl?: string | null;
     role: ShopRole | null;
     permissions: string[];
     invitedAt: string;

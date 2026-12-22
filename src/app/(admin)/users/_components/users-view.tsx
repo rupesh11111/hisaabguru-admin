@@ -71,7 +71,7 @@ export function UsersView() {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Phone number or role"
+            placeholder="Name, phone, shop or role"
             className="lg:max-w-sm lg:flex-1"
           />
           <div className="flex flex-wrap items-center gap-2">
@@ -129,6 +129,8 @@ export function UsersView() {
               onChange={(sort) => setView({ sort })}
               options={[
                 { value: 'newest', label: 'Newest first' },
+                { value: 'active', label: 'Recently active' },
+                { value: 'name', label: 'Name (A–Z)' },
                 { value: 'phone', label: 'Phone number' },
                 { value: 'expiry', label: 'Expiring soonest' },
                 { value: 'shops', label: 'Most shops owned' },

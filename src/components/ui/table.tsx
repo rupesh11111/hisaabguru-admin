@@ -71,7 +71,7 @@ export type Column<T> = {
   /** Makes the header a sort button that reports this key. */
   sortKey?: string;
   /** Hidden below this breakpoint, to keep narrow screens readable. */
-  hideBelow?: 'sm' | 'md' | 'lg';
+  hideBelow?: 'sm' | 'md' | 'lg' | 'xl';
 };
 
 export type TableSelection<T> = {
@@ -87,6 +87,7 @@ const HIDE: Record<NonNullable<Column<unknown>['hideBelow']>, string> = {
   sm: 'hidden sm:table-cell',
   md: 'hidden md:table-cell',
   lg: 'hidden lg:table-cell',
+  xl: 'hidden xl:table-cell',
 };
 
 export function DataTable<T>({

@@ -103,7 +103,8 @@ export function useShopsQuery() {
           s.shopName.toLowerCase().includes(q) ||
           s.city.toLowerCase().includes(q) ||
           s.ownerName.toLowerCase().includes(q) ||
-          (s.owner?.phoneNumber ?? '').includes(q)
+          (s.owner?.phoneNumber ?? '').includes(q) ||
+          (s.owner?.name ?? '').toLowerCase().includes(q)
         )
       ) {
         return false;

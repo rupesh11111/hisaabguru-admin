@@ -9,7 +9,7 @@ import { useUrlState } from '@/lib/use-url-state';
 export const ROLE_TABS = ['all', 'admins', 'users'] as const;
 export const STATUSES = ['', 'ACTIVE', 'TRIAL', 'EXPIRED', 'CANCELLED'] as const;
 export const OWNERSHIP = ['', 'owner', 'member', 'none'] as const;
-export const SORTS = ['newest', 'phone', 'shops', 'memberships', 'expiry'] as const;
+export const SORTS = ['newest', 'active', 'name', 'phone', 'shops', 'memberships', 'expiry'] as const;
 export const PAGE_SIZES = [25, 50, 100] as const;
 
 /** Everything that defines the list view. Lives in the URL (see useUrlState). */
@@ -35,8 +35,16 @@ const isAdmin = (u: UserListItem) => u.platformRole === 'ADMIN' || u.platformRol
 /** Lifetime (no expiry) sorts after every dated plan. */
 const expiryKey = (u: UserListItem) => u.subscriptionExpiresAt ?? '9999';
 
+/** Never seen sorts after everyone who was. */
+const activeKey = (u: UserListItem) => u.lastActiveAt ?? '';
+
+/** A user with no name sorts after every named one. */
+const nameKey = (u: UserListItem) => u.name?.trim().toLocaleLowerCase() || '\uffff';
+
 const COMPARE: Record<string, (a: UserListItem, b: UserListItem) => number> = {
   newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
+  active: (a, b) => activeKey(b).localeCompare(activeKey(a)),
+  name: (a, b) => nameKey(a).localeCompare(nameKey(b)),
   phone: (a, b) => a.phoneNumber.localeCompare(b.phoneNumber),
   shops: (a, b) => b.shopsOwned - a.shopsOwned,
   memberships: (a, b) => b.memberships - a.memberships,
@@ -123,10 +131,13 @@ export function useUsersQuery() {
       if (view.role === 'users' && isAdmin(u)) return false;
       if (
         q &&
-        !(
-          u.phoneNumber.toLowerCase().includes(q) ||
-          (u.platformRole ?? '').toLowerCase().includes(q)
-        )
+        ![
+          u.phoneNumber,
+          u.platformRole,
+          u.name,
+          u.email,
+          u.primaryShop?.shopName,
+        ].some((field) => (field ?? '').toLowerCase().includes(q))
       ) {
         return false;
       }

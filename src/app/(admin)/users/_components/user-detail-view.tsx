@@ -4,10 +4,20 @@ import { CalendarClock, CreditCard, Store, Users } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { Badge, Card, ErrorNote, PageHeader, Skeleton, StatTile, useToast } from '@/components/ui';
+import {
+  Avatar,
+  Badge,
+  Card,
+  ErrorNote,
+  PageHeader,
+  Person,
+  Skeleton,
+  StatTile,
+  useToast,
+} from '@/components/ui';
 import { WalletCard } from '@/components/wallet-card';
 import { subscriptionsApi } from '@/lib/api';
-import { fmtDateTime, fmtRelative } from '@/lib/format';
+import { fmtDateTime, fmtLanguage, fmtRelative } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
 import { formatWhen } from '../_lib/datetime';
@@ -43,10 +53,12 @@ export function UserDetailView({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={user.phoneNumber}
+        title={user.name?.trim() || user.phoneNumber}
+        leading={<Avatar name={user.name} photoUrl={user.photoUrl} size="lg" />}
         description={
           <>
             <BackLink /> ·{' '}
+            {user.name?.trim() ? <span className="tnum">{user.phoneNumber} · </span> : null}
             {subscription
               ? `${subscription.planLabel} · ${STATUS_LABEL[subscription.status] ?? subscription.status}`
               : 'No plan assigned'}
@@ -105,9 +117,104 @@ export function UserDetailView({ id }: { id: string }) {
         <div className="flex min-w-0 flex-col gap-6">
           <Card title="Profile">
             <dl className="flex flex-col gap-3 text-sm">
+              <Fact label="Name">
+                {user.name?.trim() ? (
+                  <span className="font-semibold">{user.name}</span>
+                ) : (
+                  <span className="italic text-muted">Not given</span>
+                )}
+              </Fact>
               <Fact label="Phone">
                 <span className="tnum font-semibold">{user.phoneNumber}</span>
               </Fact>
+              <Fact label="Email">
+                {user.email ? (
+                  <a href={`mailto:${user.email}`} className="break-all hover:text-brand-deep hover:underline">
+                    {user.email}
+                  </a>
+                ) : (
+                  <span className="text-muted">—</span>
+                )}
+              </Fact>
+              <Fact label="Language">{fmtLanguage(user.language)}</Fact>
+              <Fact label="Sign-in">
+                {user.hasPassword === undefined ? (
+                  <span className="text-muted">—</span>
+                ) : user.hasPassword ? (
+                  <Badge dot tone="ok" label="Password + OTP" />
+                ) : (
+                  <Badge label="OTP only" />
+                )}
+                {user.passwordLockedUntil ? (
+                  <span className="mt-1 block text-xs text-danger">
+                    Password locked till {fmtDateTime(user.passwordLockedUntil)}
+                  </span>
+                ) : null}
+              </Fact>
+              <Fact label="Last active">
+                {user.lastActiveAt ? (
+                  <span title={fmtDateTime(user.lastActiveAt)}>{fmtRelative(user.lastActiveAt)}</span>
+                ) : (
+                  <span className="text-muted">Never</span>
+                )}
+              </Fact>
+              <Fact label="Devices">
+                {user.devices && user.devices.length > 0 ? (
+                  <span className="flex flex-col gap-0.5">
+                    {user.devices.map((d, i) => (
+                      <span key={i} title={fmtDateTime(d.lastSeenAt)}>
+                        {DEVICE_LABEL[d.platform] ?? d.platform}
+                        <span className="text-muted"> · seen {fmtRelative(d.lastSeenAt)}</span>
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  <span className="text-muted">No push device</span>
+                )}
+              </Fact>
+              <Fact label="Referral code">
+                {user.referralCode ? (
+                  <span className="font-mono text-xs">{user.referralCode}</span>
+                ) : (
+                  <span className="text-muted">—</span>
+                )}
+              </Fact>
+              <Fact label="Referred by">
+                {user.referredBy ? (
+                  <Link
+                    href={`/users/${user.referredBy.id}`}
+                    className="group block hover:text-brand-deep">
+                    <Person
+                      name={user.referredBy.name}
+                      sub={
+                        <span className="tnum">
+                          <span className="group-hover:underline">{user.referredBy.phoneNumber}</span> ·{' '}
+                          {user.referredBy.status.toLowerCase()}
+                        </span>
+                      }
+                    />
+                  </Link>
+                ) : (
+                  <span className="text-muted">—</span>
+                )}
+              </Fact>
+              <Fact label="Free month">
+                {user.trialUsedAt ? (
+                  <span title={fmtDateTime(user.trialUsedAt)}>Used {fmtRelative(user.trialUsedAt)}</span>
+                ) : (
+                  <span className="text-muted">Not used</span>
+                )}
+              </Fact>
+              {user.billingName || user.billingGstin ? (
+                <Fact label="Invoice to">
+                  <span className="flex flex-col gap-0.5">
+                    {user.billingName ? <span>{user.billingName}</span> : null}
+                    {user.billingGstin ? (
+                      <span className="font-mono text-xs">{user.billingGstin}</span>
+                    ) : null}
+                  </span>
+                </Fact>
+              ) : null}
               <Fact label="Role">
                 <Badge {...roleBadge(user.platformRole)} />
               </Fact>
@@ -154,6 +261,8 @@ export function UserDetailView({ id }: { id: string }) {
     </div>
   );
 }
+
+const DEVICE_LABEL: Record<string, string> = { ANDROID: 'Android', IOS: 'iPhone' };
 
 function BackLink() {
   return (

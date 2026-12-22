@@ -496,8 +496,8 @@ export type AdminReferral = {
   /** False when the referrer had reached the earning cap. */
   referrerRewarded: boolean;
   rejectReason: string | null;
-  referrer: { id: string; phoneNumber: string };
-  referee: { id: string; phoneNumber: string; createdAt: string };
+  referrer: { id: string; phoneNumber: string; name?: string | null };
+  referee: { id: string; phoneNumber: string; name?: string | null; createdAt: string };
 };
 
 export type UserWallet = {

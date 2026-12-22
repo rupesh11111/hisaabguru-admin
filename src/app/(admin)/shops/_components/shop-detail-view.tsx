@@ -7,17 +7,20 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import {
+  Avatar,
+  Badge,
   Button,
   Card,
   ConfirmDialog,
   ErrorNote,
   PageHeader,
+  Person,
   Skeleton,
   StatTile,
   useToast,
 } from '@/components/ui';
 import { adminApi } from '@/lib/api';
-import { fmtDateTime } from '@/lib/format';
+import { fmtDateTime, fmtLanguage, fmtRelative } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import type { ShopDetail } from '@/lib/types';
 
@@ -92,9 +95,11 @@ export function ShopDetailView({ id }: { id: string }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={shop.shopName}
+        leading={<Avatar name={shop.shopName} photoUrl={shop.coverPhotoUrl} size="lg" />}
         description={
           <>
-            <BackLink /> · {shop.city || 'No city'} · owner {shop.ownerName}
+            <BackLink /> · {shop.shopType ? `${shop.shopType.label} · ` : ''}
+            {shop.city || 'No city'} · owner {shop.ownerName}
           </>
         }
         actions={
@@ -128,14 +133,47 @@ export function ShopDetailView({ id }: { id: string }) {
           <Card title="Details">
             <dl className="flex flex-col gap-3 text-sm">
               <Fact label="Owner">
-                {shop.ownerName}
                 {shop.owner ? (
                   <Link
                     href={`/users/${shop.owner.id}`}
-                    className="tnum block text-xs text-muted hover:text-brand-deep hover:underline">
-                    {shop.owner.phoneNumber}
+                    className="group block hover:text-brand-deep">
+                    <Person
+                      name={shop.owner.name}
+                      photoUrl={shop.owner.photoUrl}
+                      sub={<span className="tnum group-hover:underline">{shop.owner.phoneNumber}</span>}
+                    />
                   </Link>
-                ) : null}
+                ) : (
+                  <span className="text-muted">No owner account</span>
+                )}
+              </Fact>
+              <Fact label="Name on bills">{shop.ownerName || '—'}</Fact>
+              <Fact label="Type">{shop.shopType?.label ?? '—'}</Fact>
+              <Fact label="GST">
+                {shop.gstScheme === undefined ? (
+                  '—'
+                ) : (
+                  <span className="flex flex-col gap-0.5">
+                    <Badge
+                      label={GST_LABEL[shop.gstScheme] ?? shop.gstScheme}
+                      tone={shop.gstScheme === 'NONE' ? 'neutral' : 'ok'}
+                    />
+                    {shop.gstin ? <span className="font-mono text-xs">{shop.gstin}</span> : null}
+                  </span>
+                )}
+              </Fact>
+              <Fact label="Bill language">{fmtLanguage(shop.billLanguage)}</Fact>
+              {shop.billPrefix ? (
+                <Fact label="Bill prefix">
+                  <span className="font-mono text-xs">{shop.billPrefix}</span>
+                </Fact>
+              ) : null}
+              <Fact label="Last bill">
+                {shop.lastBillAt ? (
+                  <span title={fmtDateTime(shop.lastBillAt)}>{fmtRelative(shop.lastBillAt)}</span>
+                ) : (
+                  <span className="text-muted">No bills yet</span>
+                )}
               </Fact>
               <Fact label="City">{shop.city || '—'}</Fact>
               <Fact label="Address">{address || '—'}</Fact>
@@ -176,6 +214,12 @@ export function ShopDetailView({ id }: { id: string }) {
     </div>
   );
 }
+
+const GST_LABEL: Record<string, string> = {
+  NONE: 'No GST',
+  COMPOSITION: 'Composition',
+  REGULAR: 'Regular',
+};
 
 function BackLink() {
   return (

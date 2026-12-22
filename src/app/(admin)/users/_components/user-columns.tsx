@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 
-import { Badge, type Column } from '@/components/ui';
+import { Badge, Person, type Column } from '@/components/ui';
 import { fmtDateTime, fmtRelative } from '@/lib/format';
 import type { UserListItem } from '@/lib/types';
 
@@ -12,22 +12,43 @@ const nf = new Intl.NumberFormat('en-IN');
 
 export const userColumns: Column<UserListItem>[] = [
   {
-    key: 'phone',
-    header: 'Phone',
-    sortKey: 'phone',
+    key: 'user',
+    header: 'User',
+    sortKey: 'name',
     cell: (u) => (
       <Link
         href={`/users/${u.id}`}
         onClick={(e) => e.stopPropagation()}
-        className="tnum font-semibold text-ink hover:text-brand-deep hover:underline">
-        {u.phoneNumber}
+        className="group block max-w-64 hover:text-brand-deep">
+        <Person
+          name={u.name}
+          photoUrl={u.photoUrl}
+          sub={<span className="tnum group-hover:underline">{u.phoneNumber}</span>}
+        />
       </Link>
     ),
   },
   {
+    key: 'shop',
+    header: 'Shop',
+    hideBelow: 'md',
+    cell: (u) =>
+      u.primaryShop ? (
+        <Link
+          href={`/shops/${u.primaryShop.id}`}
+          onClick={(e) => e.stopPropagation()}
+          className="block max-w-44 truncate text-ink hover:text-brand-deep hover:underline">
+          {u.primaryShop.shopName}
+        </Link>
+      ) : (
+        <span className="text-muted">No shop</span>
+      ),
+  },
+  {
     key: 'role',
     header: 'Role',
-    width: 'w-32',
+    width: 'w-28',
+    hideBelow: 'sm',
     cell: (u) => <Badge {...roleBadge(u.platformRole)} />,
   },
   {
@@ -45,10 +66,27 @@ export const userColumns: Column<UserListItem>[] = [
     ),
   },
   {
+    key: 'active',
+    header: 'Last active',
+    sortKey: 'active',
+    hideBelow: 'md',
+    width: 'w-32',
+    cell: (u) =>
+      u.lastActiveAt ? (
+        <span className="whitespace-nowrap text-ink" title={fmtDateTime(u.lastActiveAt)}>
+          {fmtRelative(u.lastActiveAt)}
+        </span>
+      ) : (
+        <span className="text-muted" title="Not seen since this was first recorded">
+          Never
+        </span>
+      ),
+  },
+  {
     key: 'expires',
     header: 'Expires',
     sortKey: 'expiry',
-    hideBelow: 'lg',
+    hideBelow: 'xl',
     width: 'w-32',
     cell: (u) =>
       u.subscriptionExpiresAt ? (
@@ -64,6 +102,7 @@ export const userColumns: Column<UserListItem>[] = [
     header: 'Shops',
     sortKey: 'shops',
     align: 'right',
+    hideBelow: 'lg',
     width: 'w-20',
     cell: (u) => <span className="tnum font-semibold text-ink">{nf.format(u.shopsOwned)}</span>,
   },
@@ -72,7 +111,7 @@ export const userColumns: Column<UserListItem>[] = [
     header: 'Memberships',
     sortKey: 'memberships',
     align: 'right',
-    hideBelow: 'md',
+    hideBelow: 'xl',
     width: 'w-28',
     cell: (u) => <span className="tnum text-muted">{nf.format(u.memberships)}</span>,
   },
