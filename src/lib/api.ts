@@ -9,6 +9,8 @@
 
 import type {
   AdminStats,
+  SignupPeriod,
+  SignupSources,
   ApiRole,
   AuthResponse,
   BulkImportResult,
@@ -215,6 +217,8 @@ export const authApi = {
 
 export const adminApi = {
   stats: () => request<AdminStats>('/admin/stats'),
+  /** Counts only: where new accounts came from, and how many opened a shop and made a bill. */
+  signups: (days: SignupPeriod) => request<SignupSources>('/admin/signups', { query: { days } }),
   /** Structure only, no rows. SUPER_ADMIN (`*`) only. */
   schema: () => request<DatabaseSchema>('/admin/schema'),
   /** Read-only rows, secrets redacted. SUPER_ADMIN only; the API logs every call. */

@@ -78,6 +78,9 @@ message there as lines (headline, server's words, what to check, `Request: METHO
 HTTP n`), and `ErrorNote`/toasts render line 1 bold and the rest as detail. Pages just
 show `err.message`; do not prefix or reword it per page.
 
+`/signups` shows counts only (no person). Its page names mirror the website's page keys (`hisaabguru-website/src/lib/pages.ts`);
+a key it does not know is shown raw, so a new website page needs only a label added there.
+
 ## Catalog work
 
 There is no camera scanner: a desk admin uses a USB scanner in keyboard-wedge mode, so

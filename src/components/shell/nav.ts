@@ -8,6 +8,7 @@ import {
   Rocket,
   Shapes,
   Store,
+  TrendingUp,
   Tags,
   Users,
   WalletCards,
@@ -43,6 +44,7 @@ export const NAV: NavSection[] = [
     items: [
       { href: '/shops', label: 'Shops', icon: Store },
       { href: '/users', label: 'Users', icon: Users },
+      { href: '/signups', label: 'Sign-ups by source', icon: TrendingUp },
       { href: '/plans', label: 'Plans', icon: WalletCards },
       { href: '/referrals', label: 'Referrals', icon: Gift },
       { href: '/invoices', label: 'GST invoices', icon: FileText },

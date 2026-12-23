@@ -45,6 +45,23 @@ export type CurrentUser = {
 
 // ----- Dashboard -----
 
+/** `GET /admin/signups`: accounts made in a period, by the website page they came from. */
+export type SignupPeriod = 7 | 30 | 90;
+export type SignupSourceRow = {
+  /** `website`, or null: opened the app directly, or made before sources were kept. */
+  from: string | null;
+  page: string | null;
+  signups: number;
+  openedShop: number;
+  madeBill: number;
+};
+export type SignupSources = {
+  days: SignupPeriod;
+  since: string;
+  totals: { signups: number; openedShop: number; madeBill: number; fromWebsite: number };
+  rows: SignupSourceRow[];
+};
+
 export type AdminStats = {
   totals: {
     users: number;
