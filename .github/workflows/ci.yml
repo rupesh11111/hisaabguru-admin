@@ -1,14 +1,20 @@
 name: CI
 
 on:
+  # dev too: a check that only ran on main went red after the code was already live.
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
     branches: [main]
 
 env:
   # Matches the Dockerfile's node:24-alpine. npm 11 also matches the lockfile.
   NODE_VERSION: '24'
+
+# A newer push makes the older run pointless. main always finishes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   lint-typecheck-build:
