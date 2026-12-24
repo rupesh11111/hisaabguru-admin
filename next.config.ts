@@ -1,3 +1,4 @@
+import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 
 const isDev = process.env.NODE_ENV !== 'production';
@@ -74,4 +75,31 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * Source maps turn a report's `a.js:1:48213` into a file and line. Made only when there is a
+ * token to upload them with, and deleted from the build after: served, they are our source.
+ * Everything else the wrapper can do (tracing, wrapping pages) is off: errors only.
+ */
+const canUpload = Boolean(process.env.SENTRY_AUTH_TOKEN);
+
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: true,
+  telemetry: false,
+  sourcemaps: { disable: !canUpload, deleteSourcemapsAfterUpload: true },
+  release: { create: canUpload },
+  buildTimeInstrumentation: false,
+  autoInstrument: false,
+  routeManifestInjection: false,
+  suppressOnRouterTransitionStartWarning: true,
+  webpack: {
+    autoInstrumentServerFunctions: false,
+    autoInstrumentMiddleware: false,
+    autoInstrumentAppDirectory: false,
+    treeshake: { removeDebugLogging: true, removeTracing: true },
+  },
+  // A failed upload costs readable line numbers, not the deploy.
+  errorHandler: (err) => console.warn('Sentry source maps:', err.message),
+});

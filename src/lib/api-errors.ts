@@ -16,6 +16,8 @@ type Failure = {
   /** 0 when no response arrived. */
   status: number;
   payload?: unknown;
+  /** What the error report is filed under, for a failure on our side. */
+  errorCode?: string | null;
   /** The request was sent without a session (sign-in), so a 401 is not "expired". */
   skipAuth?: boolean;
   /** What `fetch` threw, for network failures. */
@@ -82,14 +84,17 @@ export function describeFailure(f: Failure): string {
   const said = serverMessages(f.payload);
   const lines: string[] = [];
 
-  if (f.status === 401 && f.skipAuth) {
+  if (f.status < 400) {
+    lines.push('The server sent an answer this panel cannot read');
+    lines.push('Usually a proxy or a wrong NEXT_PUBLIC_API_BASE_URL answering instead of the API.');
+  } else if (f.status === 401 && f.skipAuth) {
     // Sign-in itself: the server's reason ("wrong code") is the headline.
     lines.push(said[0] ?? 'Sign-in failed', ...said.slice(1));
   } else if (f.status >= 500) {
     lines.push(`The server hit an error (HTTP ${f.status})`);
     lines.push(...said.map((m) => `Server said: ${m}`));
     lines.push(
-      'This is a bug or an outage on the API side, not something you entered. The API terminal/logs have the stack trace.',
+      'This is a bug or an outage on the API side, not something you entered.',
     );
   } else {
     lines.push(HEADLINE[f.status] ?? `Request failed (HTTP ${f.status})`);
@@ -99,6 +104,7 @@ export function describeFailure(f: Failure): string {
     if (hint) lines.push(hint);
   }
 
+  if (f.errorCode) lines.push(`Error code: ${f.errorCode}`);
   lines.push(requestLine(f));
   return lines.join('\n');
 }

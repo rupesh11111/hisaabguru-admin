@@ -30,6 +30,13 @@ COPY . .
 # to arrive as a build arg.
 ARG NEXT_PUBLIC_API_BASE_URL
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+# Error reports (src/lib/observability.ts); empty means off. The other three upload the source
+# maps and stay in this stage: the token must never reach the runtime image.
+ARG NEXT_PUBLIC_SENTRY_DSN
+ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
+ARG SENTRY_AUTH_TOKEN
+ARG SENTRY_ORG
+ARG SENTRY_PROJECT
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npm run build

@@ -63,6 +63,7 @@ import type {
   ShopSupplierEntry,
 } from './types';
 import { describeFailure } from './api-errors';
+import { captureBadAnswer } from './observability';
 
 const BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8000/api/v1';
@@ -164,16 +165,25 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (res.status === 204) return undefined as T;
 
   let payload: unknown = null;
+  let isJson = true;
   const text = await res.text();
   if (text) {
     try {
       payload = JSON.parse(text);
     } catch {
       payload = text;
+      isJson = false;
     }
   }
 
-  if (!res.ok) {
+  if (!res.ok || !isJson) {
+    // The API reports its own 5xx, under the `requestId` it sent. An answer without one is
+    // not from the API, and nobody else would hear of it.
+    const fromApi = isJson ? (payload as { requestId?: string } | null)?.requestId : undefined;
+    const errorCode =
+      res.status >= 500 || !isJson
+        ? (fromApi ?? captureBadAnswer(method, path, res.status))
+        : null;
     throw new ApiError(
       describeFailure({
         method,
@@ -181,6 +191,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         url: url.toString(),
         status: res.status,
         payload,
+        errorCode,
         skipAuth,
       }),
       res.status,

@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import { authApi, setOnUnauthorized, setToken } from './api';
+import { identifyUser } from './observability';
 import type { CurrentUser } from './types';
 
 type SessionState =
@@ -86,6 +87,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     return () => setOnUnauthorized(null);
   }, [router]);
+
+  const userId = state.status === 'authenticated' ? state.user.userId : null;
+  useEffect(() => identifyUser(userId), [userId]);
 
   const value = useMemo(() => ({ state, refresh, signOut }), [state, refresh, signOut]);
 
