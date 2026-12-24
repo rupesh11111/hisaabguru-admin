@@ -56,6 +56,14 @@ const PAGE_LABEL: Record<string, string> = {
   guideGstBill: 'Guide · GST bill on mobile',
   guideCreditNote: 'Guide · credit note',
   guideLicence: 'Guide · khad-beej licence',
+  guideChoose: 'Guide · choosing a billing app',
+  guideRecover: 'Guide · getting udhar back',
+  guideStock: 'Guide · stock ka hisab',
+  guidePlainBill: 'Guide · bill without GST',
+  compareVyapar: 'Compare · Vyapar',
+  compareKhatabook: 'Compare · Khatabook',
+  compareMyBillBook: 'Compare · myBillBook',
+  about: 'About us',
 };
 
 const share = (part: number, whole: number) =>
