@@ -89,6 +89,8 @@ export default withSentryConfig(nextConfig, {
   silent: true,
   telemetry: false,
   sourcemaps: { disable: !canUpload, deleteSourcemapsAfterUpload: true },
+  // By default only page files are uploaded, not the shared ones where lib/ ends up.
+  widenClientFileUpload: true,
   release: { create: canUpload },
   buildTimeInstrumentation: false,
   autoInstrument: false,
