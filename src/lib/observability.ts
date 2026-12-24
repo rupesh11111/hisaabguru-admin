@@ -58,6 +58,8 @@ export function startErrorReporting(): void {
   Sentry.init({
     dsn: DSN,
     environment: process.env.NODE_ENV,
+    // Or Sentry stores the IP address each report came from. Its projects also drop it.
+    dataCollection: { userInfo: false },
     integrations: (defaults) => defaults.filter((i) => INTEGRATIONS.includes(i.name)),
     beforeSend: clean,
   });
